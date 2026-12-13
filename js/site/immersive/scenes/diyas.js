@@ -37,65 +37,8 @@ function farB(z) { return z > -100 ? 96 : 96 - (z + 100) * 0.2; }
 function stepTop(k) { return -0.6 + (k + 1) * RISE; }
 function stepY(dx) { return stepTop(Math.min(Math.floor(dx / RUN), STEPS - 1)); }
 
-// ── Sounds: a brass temple bell and a conch, synthesised ──────────────────
-function bell(freq, gain) {
-  return function (ac, out) {
-    var t = ac.currentTime;
-    // Hum, prime (doubled and detuned so it beats), tierce, quint, nominal, upper partials.
-    [[0.5, 0.35, 7], [1, 0.5, 5.5], [1.004, 0.4, 5.5], [1.19, 0.28, 4], [1.5, 0.22, 3.2],
-     [2, 0.4, 3], [2.51, 0.16, 2.2], [3.02, 0.12, 1.7], [4.11, 0.08, 1.1], [5.4, 0.05, 0.7]].forEach(function (p) {
-      var o = ac.createOscillator(), g = ac.createGain();
-      o.type = 'sine';
-      o.frequency.value = freq * p[0];
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(gain * p[1], t + 0.006);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + p[2]);
-      o.connect(g);
-      g.connect(out);
-      o.start(t);
-      o.stop(t + p[2] + 0.05);
-    });
-  };
-}
-function bells(freq, gain, n, gap) {
-  var one = bell(freq, gain);
-  return function (ac, out) {
-    for (var i = 0; i < n; i++) setTimeout(function () { one(ac, out); }, i * gap * 1000);
-  };
-}
-// A shankh: a buzzing reed tone through vowel-like formants, swelling and falling.
-function conch(ac, out) {
-  var t = ac.currentTime, dur = 3.6;
-  var o = ac.createOscillator(), lfo = ac.createOscillator(), lfoGain = ac.createGain(), amp = ac.createGain();
-  o.type = 'sawtooth';
-  o.frequency.setValueAtTime(228, t);
-  o.frequency.linearRampToValueAtTime(240, t + 0.6);
-  o.frequency.setValueAtTime(240, t + dur - 0.8);
-  o.frequency.exponentialRampToValueAtTime(196, t + dur);
-  lfo.frequency.value = 5.2;
-  lfoGain.gain.value = 2.2;
-  lfo.connect(lfoGain);
-  lfoGain.connect(o.frequency);
-  amp.gain.setValueAtTime(0.0001, t);
-  amp.gain.exponentialRampToValueAtTime(0.22, t + 0.7);
-  amp.gain.setValueAtTime(0.22, t + dur - 0.9);
-  amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  [[720, 7, 1], [1150, 9, 0.6], [2500, 12, 0.25]].forEach(function (fm) {
-    var bp = ac.createBiquadFilter(), g = ac.createGain();
-    bp.type = 'bandpass';
-    bp.frequency.value = fm[0];
-    bp.Q.value = fm[1];
-    g.gain.value = fm[2];
-    o.connect(bp);
-    bp.connect(g);
-    g.connect(amp);
-  });
-  amp.connect(out);
-  o.start(t);
-  lfo.start(t);
-  o.stop(t + dur + 0.1);
-  lfo.stop(t + dur + 0.1);
-}
+// ── Sounds: a brass temple bell and a conch, synthesised (shared) ────────
+var bell = PI.sounds.templeBell, bells = PI.sounds.templeBells, conch = PI.sounds.conch;
 
 // ── Geometry helpers ─────────────────────────────────────────────────────
 function box(geos, x0, x1, y0, y1, z0, z1, color) {

@@ -21,6 +21,8 @@
  *   keys        keyframes [unit, camera, darkness, snowfall, wind, ...];
  *               "camera" means whatever the renderer wants (e.g. path progress)
  *   align       where each stanza sits: 'left' | 'right' | 'center'
+ *   numeral     optional numeral(n) -> the label over stanza n (1-based);
+ *               '' for none. Defaults to roman numerals.
  *   sound       optional { src, label, volume(row)?, cues: [{ stanza, at, play(audioCtx, out) }] }
  */
 (function () {
@@ -63,6 +65,66 @@
     }
   }
 
+  // A brass temple bell: hum, prime (doubled and detuned so it beats),
+  // tierce, quint, nominal and upper partials, each ringing down.
+  function templeBell(freq, gain) {
+    return function (ac, out) {
+      var t = ac.currentTime;
+      [[0.5, 0.35, 7], [1, 0.5, 5.5], [1.004, 0.4, 5.5], [1.19, 0.28, 4], [1.5, 0.22, 3.2],
+       [2, 0.4, 3], [2.51, 0.16, 2.2], [3.02, 0.12, 1.7], [4.11, 0.08, 1.1], [5.4, 0.05, 0.7]].forEach(function (p) {
+        var o = ac.createOscillator(), g = ac.createGain();
+        o.type = 'sine';
+        o.frequency.value = freq * p[0];
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(gain * p[1], t + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + p[2]);
+        o.connect(g);
+        g.connect(out);
+        o.start(t);
+        o.stop(t + p[2] + 0.05);
+      });
+    };
+  }
+  function templeBells(freq, gain, n, gap) {
+    var one = templeBell(freq, gain);
+    return function (ac, out) {
+      for (var i = 0; i < n; i++) setTimeout(function () { one(ac, out); }, i * gap * 1000);
+    };
+  }
+  // A shankh: a buzzing reed tone through vowel-like formants, swelling and falling.
+  function conch(ac, out) {
+    var t = ac.currentTime, dur = 3.6;
+    var o = ac.createOscillator(), lfo = ac.createOscillator(), lfoGain = ac.createGain(), amp = ac.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(228, t);
+    o.frequency.linearRampToValueAtTime(240, t + 0.6);
+    o.frequency.setValueAtTime(240, t + dur - 0.8);
+    o.frequency.exponentialRampToValueAtTime(196, t + dur);
+    lfo.frequency.value = 5.2;
+    lfoGain.gain.value = 2.2;
+    lfo.connect(lfoGain);
+    lfoGain.connect(o.frequency);
+    amp.gain.setValueAtTime(0.0001, t);
+    amp.gain.exponentialRampToValueAtTime(0.22, t + 0.7);
+    amp.gain.setValueAtTime(0.22, t + dur - 0.9);
+    amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    [[720, 7, 1], [1150, 9, 0.6], [2500, 12, 0.25]].forEach(function (fm) {
+      var bp = ac.createBiquadFilter(), g = ac.createGain();
+      bp.type = 'bandpass';
+      bp.frequency.value = fm[0];
+      bp.Q.value = fm[1];
+      g.gain.value = fm[2];
+      o.connect(bp);
+      bp.connect(g);
+      g.connect(amp);
+    });
+    amp.connect(out);
+    o.start(t);
+    lfo.start(t);
+    o.stop(t + dur + 0.1);
+    lfo.stop(t + dur + 0.1);
+  }
+
   window.PoemImmersive = {
     register: function (name, scene) {
       SCENES[name] = scene;
@@ -73,7 +135,7 @@
       else boot();
     },
     util: { clamp: clamp, smooth: smooth, lerp: lerp, rng: rng },
-    sounds: { sleighBells: sleighBells }
+    sounds: { sleighBells: sleighBells, templeBell: templeBell, templeBells: templeBells, conch: conch }
   };
 
   // ── Loader ────────────────────────────────────────────────────────────
@@ -130,7 +192,7 @@
     }
     // Stanza numerals; some poems run past ten stanzas.
     function roman(n) {
-      return ['', 'X', 'XX'][Math.floor(n / 10)] + ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'][n % 10];
+      return ['', 'X', 'XX', 'XXX', 'XL'][Math.floor(n / 10)] + ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'][n % 10];
     }
     function getPref() { try { return localStorage.getItem(PREF_KEY); } catch (e) { return null; } }
     function setPref(v) { try { if (v) localStorage.setItem(PREF_KEY, v); else localStorage.removeItem(PREF_KEY); } catch (e) {} }
@@ -138,6 +200,8 @@
     // ── Read the text out of the rendered article ─────────────────────────
     // Verse: lines are list items; kramdown wraps the last line of each
     // stanza in <p> because a blank line follows it, which marks the break.
+    // A line set wholly in italics is a gloss (a translation under the
+    // original) and is set smaller beneath the verse.
     // Prose (no list): each paragraph is split at sentence ends into chunks
     // of up to ~40 words, and longer chunks get longer to read. A paragraph
     // that is just an italic [stage direction] becomes a short caption.
@@ -145,7 +209,7 @@
     // skips explanation cards, since poem.js may have moved the text into
     // its explanations grid by now.
     function readPanels() {
-      var panels = [], current = [], first = null, body = article.querySelector('.poem-body'), hr = body.querySelector('hr');
+      var panels = [], current = [], gloss = [], first = null, body = article.querySelector('.poem-body'), hr = body.querySelector('hr');
       function inCard(n) { return !!n.closest('.stanza-explain-card'); }
       function afterRule(n) { return hr && !(hr.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_PRECEDING); }
       // A line's text without its footnote markers (<sup>1</sup>), which
@@ -158,12 +222,14 @@
       Array.prototype.forEach.call(body.querySelectorAll('ul > li'), function (li) {
         if (inCard(li) || afterRule(li)) return;
         if (!current.length) first = li;
-        current.push(lineText(li));
+        var line = lineText(li), em = li.querySelector('em');
+        current.push(line);
+        gloss.push(!!em && em.textContent.trim() === line);
         // The last item of a list ends its stanza too: poems made of several
         // lists (separated by a centred glyph) don't get the <p> marker there.
-        if (li.querySelector('p') || !li.nextElementSibling) { panels.push({ lines: current, read: 1, src: first }); current = []; }
+        if (li.querySelector('p') || !li.nextElementSibling) { panels.push({ lines: current, gloss: gloss, read: 1, src: first }); current = []; gloss = []; }
       });
-      if (current.length) panels.push({ lines: current, read: 1, src: first });
+      if (current.length) panels.push({ lines: current, gloss: gloss, read: 1, src: first });
       if (panels.length) return scene.maxLines ? splitLong(panels, scene.maxLines) : panels;
 
       var nodes = Array.prototype.slice.call(body.querySelectorAll('p, hr'));
@@ -197,7 +263,7 @@
               });
               end = best;
             }
-            out.push({ lines: lines.slice(start, end), read: 1, cont: start > 0, src: p.src });
+            out.push({ lines: lines.slice(start, end), gloss: p.gloss.slice(start, end), read: 1, cont: start > 0, src: p.src });
             start = end;
           }
         });
@@ -293,9 +359,11 @@
         var p = el('div', 'pi-panel' + (st.prose ? ' pi-prose' : '') + (st.lead ? ' pi-lead' : '') + (st.direction ? ' pi-direction' : ''));
         p.setAttribute('data-align', scene.align[i % scene.align.length]);
         if (!st.prose && !st.lead && !st.direction && !st.cont) stanzaNo++;
-        p.innerHTML = (st.prose || st.lead || st.direction ? '' :
-                       '<p class="pi-num">' + (st.cont ? '&middot;' : roman(stanzaNo)) + '</p>') +
-          st.lines.map(function (l) { return '<p class="pi-line">' + words(l) + '</p>'; }).join('') +
+        var num = st.cont ? '&middot;' : scene.numeral ? escapeHtml(scene.numeral(stanzaNo)) : roman(stanzaNo);
+        p.innerHTML = (st.prose || st.lead || st.direction || !num ? '' : '<p class="pi-num">' + num + '</p>') +
+          st.lines.map(function (l, k) {
+            return '<p class="pi-line' + (st.gloss && st.gloss[k] ? ' pi-gloss' : '') + '">' + words(l) + '</p>';
+          }).join('') +
           (notes && notes[i] ? '<div class="pi-explain">' + notes[i] + '</div>' : '');
         text.appendChild(p);
         return { el: p, words: Array.prototype.slice.call(p.querySelectorAll('.pi-word')), last: [] };

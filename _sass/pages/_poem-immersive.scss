@@ -19,7 +19,7 @@ html.pi-pending main::before {
 .pi {
     --pi-ink: #eef2fb;
     --pi-ink-dim: rgba(222, 230, 248, 0.62);
-    --pi-serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+    --pi-serif: 'Source Serif 4', 'Noto Serif Devanagari', Georgia, 'Times New Roman', serif;
     position: relative;
     height: calc(var(--pi-units, 9) * 100vh);
     height: calc(var(--pi-units, 9) * 100svh);
@@ -153,6 +153,16 @@ html.pi-pending main::before {
     line-height: 1.45;
     text-shadow: 0 2px 22px rgba(2, 4, 12, 0.85);
 }
+
+/* A gloss: the translation set under the original (italic list lines). */
+.pi-gloss {
+    font-size: clamp(1rem, 1.55vw, 1.3rem);
+    font-style: italic;
+    line-height: 1.5;
+    color: var(--pi-ink-dim);
+}
+
+.pi-line:not(.pi-gloss) + .pi-gloss { margin-top: 1rem; }
 
 /* Prose chunks: a paragraph rather than short lines, so smaller and wider. */
 .pi-prose { width: min(86vw, 40rem); }
@@ -350,6 +360,7 @@ html.pi-pending main::before {
     .pi-panel,
     .pi-panel[data-align="right"] { --tx: -50%; left: 50%; right: auto; width: 90vw; text-align: center; }
     .pi-line { font-size: clamp(1.05rem, 4.9vw, 1.4rem); }
+    .pi-gloss { font-size: clamp(0.9rem, 3.8vw, 1.05rem); }
     .pi-rail { display: none; }
     .pi-controls { left: 50%; transform: translateX(-50%); bottom: 18px; }
     .pi-btn span { display: none; }

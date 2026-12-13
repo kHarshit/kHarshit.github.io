@@ -1,0 +1,744 @@
+/*
+ * Scene for "Hanuman Chalisa": the shore, the sea and Lanka, night to morning.
+ *
+ * A small stone shrine on a sea cliff, a saffron pennant on a bamboo pole
+ * beside it, a diya at the door. Out over the water, on the far horizon,
+ * the golden city of Lanka. Nothing here is a figure: the verses are told
+ * with the wind, the sea, fire, a mountain and the sun.
+ *
+ * दोहा 1   निज मनु मुकुरु सुधारि: the choppy sea stills to a mirror of stars.
+ * दोहा 2   सुमिरौं पवन-कुमार: the wind rises and the flag lifts.
+ * 1-8      praise: gold motes rise from the shrine; first light.
+ * 9-10     लंक जरावा: Lanka catches fire on the horizon.
+ * 11       लाय सजीवन: a mountain of glowing herbs sails across the sky.
+ * 18       लील्यो ताहि मधुर फल जानू: a red sun lifts out of the sea and is
+ *          swallowed, a dark disc closing over it; the sky dims.
+ * 19       जलधि लाँघि गये: the sun is let go, and we leap from the cliff
+ *          out across the ocean towards Lanka.
+ * 23       तीनों लोक हाँक तें काँपै: the roar, a ring of light racing over
+ *          the water, the sea heaving, the camera shaking.
+ * 24       भूत पिसाच निकट नहिं आवै: dark wisps gather and are flung away.
+ * 31       अष्ट सिद्धि नौ निधि: eight lamps and then nine kindle round us.
+ * 32-40    the turn for home over a golden sea; bells as the shrine nears.
+ * दोहा     the shrine in full morning, marigold petals falling.
+ *
+ * The engine samples keyframes with an ease between every row, which would
+ * stop the flight at each one; this scene keeps its own tracks instead,
+ * read from f.u with monotone cubic interpolation, so motion carries
+ * through. keys() hands it the timeline (start/end of each panel).
+ * Panels: 0-1 the opening dohas, 2-41 the chaupais 1-40, 42 the last doha.
+ */
+import { THREE, isSmall, makeRenderer, fitCamera, tinted, merge, softSprite, starField, terrain,
+         broadleafGeometry, scatter, particleField, oceanMaterial, oceanMesh, disposeAll } from '../kit.js';
+
+var PI = window.PoemImmersive;
+var clamp = PI.util.clamp, smooth = PI.util.smooth, lerp = PI.util.lerp, rng = PI.util.rng;
+
+// ── Layout (metres): the sea lies towards -z, Lanka far out on it ─────────
+var LANKA = new THREE.Vector3(320, 0, -2300);
+var SUN_AZ = -0.16;                        // radians left of straight out to sea
+var SWELL = [[1, 0.3, 0.11, 0.42, 0.55], [-0.4, 1, 0.17, 0.26, 0.75], [0.7, -0.8, 0.29, 0.12, 1.05], [0.2, 1, 0.34, 0.06, 1.4]];
+var TL = null;                             // the timeline, from keys()
+
+function edgeZ(x) { return -4 + 6 * Math.sin(x * 0.013) + 3 * Math.sin(x * 0.031 + 1); }
+function bumps(x, z) { return Math.sin(x * 0.021) * Math.sin(z * 0.017) * 2.4 + Math.sin(x * 0.07 + z * 0.05) * 0.6; }
+function height(x, z) {
+  var d = z - edgeZ(x), top = 14 + bumps(x, z) * 0.5 + Math.max(0, z - 80) * 0.04 + Math.max(0, bumps(x * 0.3, z * 0.3)) * Math.max(0, z - 120) * 0.03;
+  if (d >= 0) return top - Math.max(0, 3 - d) * 0.35;
+  if (d < -16) return -7;
+  // The cliff: steep at the top, a rubble slope into the water.
+  var t = 1 + d / 16;
+  return lerp(-7, top - 1, Math.pow(t, 3.2)) + Math.sin(x * 0.9 + z) * 0.4 * t;
+}
+var SHRINE = new THREE.Vector3(-10, 0, 6);
+SHRINE.y = height(SHRINE.x, SHRINE.z);
+var SHRINE_TURN = -Math.PI / 4;            // its door looks out to sea, a little east
+var FLAG = new THREE.Vector3(0.5, 0, 1);
+FLAG.y = height(FLAG.x, FLAG.z);
+
+// The flight: from behind the shrine, off the cliff, out to Lanka, round
+// and home to hang just off the cliff facing the shrine.
+var PATH = new THREE.CatmullRomCurve3([
+  [8, 19, 24], [9, 19.5, 8], [7, 21, -9], [-10, 30, -120], [90, 32, -980],
+  [60, 90, -1840], [-80, 75, -1560], [-70, 45, -640], [-16, 32, -66], [-7, 25, -16]
+].map(function (p) { return new THREE.Vector3(p[0], p[1], p[2]); }), false, 'centripetal');
+// Distance along PATH (0..1) at control point k (0..9, fractions between),
+// so the camera can be keyed by point but moved by distance, smoothly.
+var KNOT = null;
+function knot(k) {
+  if (!KNOT) KNOT = PATH.getLengths(900);
+  var x = clamp(k, 0, 9) * 100, i = Math.min(Math.floor(x), 899);
+  return lerp(KNOT[i], KNOT[i + 1], x - i) / KNOT[900];
+}
+
+// ── Tracks: [unit, value] pairs read with monotone cubic interpolation ──
+function track(pts) {
+  var n = pts.length, xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; });
+  var d = [], m = [];
+  for (var i = 0; i < n - 1; i++) d.push((ys[i + 1] - ys[i]) / Math.max(xs[i + 1] - xs[i], 1e-6));
+  m[0] = d[0] || 0;
+  m[n - 1] = d[n - 2] || 0;
+  for (i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+  for (i = 0; i < n - 1; i++) {
+    if (d[i] === 0) { m[i] = m[i + 1] = 0; continue; }
+    var a = m[i] / d[i], b = m[i + 1] / d[i], s = a * a + b * b;
+    if (s > 9) { var t = 3 / Math.sqrt(s); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+  }
+  return function (x) {
+    if (x <= xs[0]) return ys[0];
+    if (x >= xs[n - 1]) return ys[n - 1];
+    var k = 0;
+    while (x > xs[k + 1]) k++;
+    var h = xs[k + 1] - xs[k], t = (x - xs[k]) / h, t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * ys[k] + (t3 - 2 * t2 + t) * h * m[k] + (-2 * t3 + 3 * t2) * ys[k + 1] + (t3 - t2) * h * m[k + 1];
+  };
+}
+
+function tracks(T) {
+  var S = T.start, E = T.end, END = T.total;
+  var o = {
+    // Where the camera is, by PATH's control points (0..9); see knot().
+    cam: [[0, 0], [0.7, 0.04], [E(9), 0.63], [E(18), 1.62], [E(19), 2.0], [S(20) + 0.25, 2.12], [E(20), 3.7],
+          [E(23), 4.6], [E(26), 5.0], [E(31), 6.0], [E(37), 7.75], [E(41), 8.8], [END, 9]],
+    // How much the view turns towards Lanka instead of along the path.
+    gaze: [[0, 0.15], [S(10), 0.3], [S(10) + 0.6, 0.75], [E(11), 0.6], [S(12) + 0.4, 0.25], [E(18), 0.1], [E(19), 0.05],
+           [E(20), 0.45], [E(23), 0.6], [E(26), 0.75], [E(28), 0.6], [E(31), 0.1], [END, 0]],
+    yaw: [[0, 0.05], [S(12), 0.05], [S(12) + 0.7, 0.32], [E(12), 0.05], [S(19), -0.3], [E(19), -0.28], [E(20), 0], [END, 0]],
+    pitch: [[0, -0.05], [S(0) + 0.3, -0.16], [E(1), -0.08], [S(12) + 0.7, 0.16], [E(12), 0], [S(19), 0.02], [E(19), 0.04],
+            [E(20), -0.06], [E(41), -0.04], [END, 0.02]],
+    calm: [[0, 1], [S(0) + 0.3, 1], [E(0) - 0.3, 0.04], [S(2), 0.08], [E(17), 0.25], [E(20), 0.55], [S(24) + 0.2, 0.6],
+           [S(24) + 0.7, 2.2], [E(24), 1.1], [E(26), 0.7], [END, 0.35]],
+    wind: [[0, 0.12], [E(0), 0.12], [S(1) + 0.5, 0.85], [E(9), 0.55], [E(20), 0.8], [E(26), 0.5], [END, 0.45]],
+    motes: [[0, 0], [S(0) + 0.6, 0.15], [E(1), 0.4], [S(3), 1], [E(9), 0.9], [E(10), 0.15], [E(37), 0.2], [S(41), 0.8], [END, 0.6]],
+    dawn: [[0, 0], [E(1), 0], [E(9), 0.2], [E(17), 0.38], [S(19) + 0.3, 0.46], [E(19), 0.5], [E(23), 0.6], [E(31), 0.8], [E(41), 0.97], [END, 1]],
+    fire: [[0, 0], [S(10) + 0.2, 0], [S(10) + 0.9, 1], [E(11), 0.9], [E(13), 0.3], [E(18), 0], [END, 0]],
+    herb: [[0, 0], [S(12), 0], [E(12) + 0.4, 1], [END, 1]],
+    sun: [[0, 0], [S(19), 0], [S(19) + 0.7, 0.36], [E(19), 0.38], [E(23), 0.45], [E(31), 0.65], [END, 1]],
+    eclipse: [[0, 0], [S(19) + 0.75, 0], [E(19) - 0.15, 1], [S(20) + 0.1, 1], [S(20) + 0.5, 0], [END, 0]],
+    roar: [[0, 0], [S(24) + 0.3, 0], [S(24) + 1.3, 1], [END, 1]],
+    mist: [[0, 0], [S(25), 0], [S(25) + 0.55, 1], [S(25) + 0.9, 1], [E(25), 0], [END, 0]],
+    flee: [[0, 0], [S(25) + 0.8, 0], [E(25), 1], [END, 1]],
+    lamps: [[0, 0], [S(32) + 0.2, 0], [E(32) - 0.3, 1], [E(33), 1], [E(34), 0], [END, 0]],
+    petals: [[0, 0], [S(41), 0], [S(42), 0.35], [E(42), 1], [END, 1]]
+  };
+  o.cam = o.cam.map(function (k) { return [k[0], knot(k[1])]; });
+  var out = {};
+  Object.keys(o).forEach(function (k) { out[k] = track(o[k]); });
+  return out;
+}
+
+// ── Sounds ───────────────────────────────────────────────────────────────
+var bell = PI.sounds.templeBell, bells = PI.sounds.templeBells, conch = PI.sounds.conch;
+// The roar: a sub-bass growl under a swept band of noise.
+function roar(ac, out) {
+  var t = ac.currentTime, dur = 3.2, n = Math.floor(ac.sampleRate * dur);
+  var buf = ac.createBuffer(1, n, ac.sampleRate), ch = buf.getChannelData(0), last = 0;
+  for (var i = 0; i < n; i++) { last = last * 0.96 + (Math.random() * 2 - 1) * 0.04; ch[i] = last * 6; }
+  var src = ac.createBufferSource(), lp = ac.createBiquadFilter(), g = ac.createGain();
+  src.buffer = buf;
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(220, t);
+  lp.frequency.exponentialRampToValueAtTime(900, t + 0.5);
+  lp.frequency.exponentialRampToValueAtTime(120, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.9, t + 0.25);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(lp);
+  lp.connect(g);
+  g.connect(out);
+  src.start(t);
+  var o = ac.createOscillator(), og = ac.createGain(), ol = ac.createBiquadFilter();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(70, t);
+  o.frequency.exponentialRampToValueAtTime(42, t + dur);
+  ol.type = 'lowpass';
+  ol.frequency.value = 260;
+  og.gain.setValueAtTime(0.0001, t);
+  og.gain.exponentialRampToValueAtTime(0.35, t + 0.2);
+  og.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.9);
+  o.connect(ol);
+  ol.connect(og);
+  og.connect(out);
+  o.start(t);
+  o.stop(t + dur);
+}
+
+// ── Geometry helpers ─────────────────────────────────────────────────────
+function box(geos, x0, x1, y0, y1, z0, z1, color) {
+  geos.push(tinted(new THREE.BoxGeometry(Math.abs(x1 - x0), y1 - y0, Math.abs(z1 - z0))
+    .translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), color));
+}
+
+// A curvilinear Nagara spire with its amalaka and finial.
+function spire(geos, x, y, z, rad, h, color, top) {
+  var pts = [];
+  for (var i = 0; i <= 10; i++) {
+    var t = i / 10 * 0.92;
+    pts.push(new THREE.Vector2(rad * Math.pow(Math.cos(t * Math.PI / 2), 0.75), t * h));
+  }
+  geos.push(tinted(new THREE.LatheGeometry(pts, 8).translate(x, y, z), color));
+  var y1 = y + h * 0.92;
+  geos.push(tinted(new THREE.CylinderGeometry(rad * 0.34, rad * 0.34, h * 0.05, 12).translate(x, y1 + h * 0.02, z), color));
+  geos.push(tinted(new THREE.ConeGeometry(rad * 0.12, h * 0.14, 6).translate(x, y1 + h * 0.11, z), top || color));
+}
+
+// The shrine, in its own frame: plinth and steps, sanctum with its spire,
+// a pillared porch towards -z, the door painted sindoor orange.
+function shrineGeometry() {
+  var g = [], W = '#d9cdb6', D = '#b8a98e', S = '#e0601a', x = 0, y = -0.6, z = 0;
+  box(g, x - 4, x + 4, y, y + 1.4, z - 4.5, z + 3.5, D);
+  for (var k = 0; k < 3; k++) box(g, x - 1.4, x + 1.4, y, y + 1.4 - (k + 1) * 0.4, z - 4.5 - (k + 1) * 0.45, z - 4.5 - k * 0.45, D);
+  box(g, x - 2.6, x + 2.6, y + 1.4, y + 5.4, z - 1.4, z + 3.2, W);
+  spire(g, x, y + 5.4, z + 0.9, 2.7, 7.5, W, '#d8a030');
+  // Porch: a flat roof on four pillars.
+  [[-1.9, -4.1], [1.9, -4.1], [-1.9, -1.6], [1.9, -1.6]].forEach(function (p) {
+    g.push(tinted(new THREE.CylinderGeometry(0.2, 0.24, 3.0, 8).translate(x + p[0], y + 2.9, z + p[1]), W));
+  });
+  box(g, x - 2.4, x + 2.4, y + 4.4, y + 4.8, z - 4.5, z - 1.2, D);
+  g.push(tinted(new THREE.ConeGeometry(2.4, 1.3, 4).rotateY(Math.PI / 4).translate(x, y + 5.45, z - 2.85), W));
+  // Door frame in sindoor, a dark doorway.
+  box(g, x - 1.05, x + 1.05, y + 1.4, y + 4.0, z - 1.48, z - 1.38, S);
+  box(g, x - 0.75, x + 0.75, y + 1.4, y + 3.65, z - 1.52, z - 1.46, '#1a0e08');
+  // A mace leaning by the door: gilded head on a long shaft.
+  var mace = [tinted(new THREE.CylinderGeometry(0.06, 0.08, 2.0, 6).translate(0, 1.0, 0), '#8a5a20'),
+              tinted(new THREE.SphereGeometry(0.42, 10, 8).scale(1, 1.15, 1).translate(0, 2.3, 0), '#d8a030'),
+              tinted(new THREE.ConeGeometry(0.12, 0.35, 6).translate(0, 2.9, 0), '#d8a030')];
+  mace.forEach(function (m) { m.rotateZ(-0.22).translate(x + 1.6, y + 1.4, z - 1.2); g.push(m); });
+  return merge(g);
+}
+
+// A hanging temple bell, under the porch.
+function bellGeometry() {
+  var pts = [[0, 0.5], [0.12, 0.48], [0.2, 0.36], [0.23, 0.1], [0.3, 0], [0.27, -0.02], [0, 0.02]]
+    .map(function (p) { return new THREE.Vector2(p[0], p[1]); });
+  return merge([tinted(new THREE.LatheGeometry(pts, 14), '#c89038'),
+                tinted(new THREE.CylinderGeometry(0.01, 0.01, 0.9, 4).translate(0, 0.95, 0), '#3a2a1c')]);
+}
+
+// A pennant: triangular, pinned to the pole along its left edge.
+function flagGeometry(len, h) {
+  var geo = new THREE.PlaneGeometry(len, h, 24, 8).translate(len / 2, 0, 0), p = geo.attributes.position;
+  for (var i = 0; i < p.count; i++) p.setY(i, p.getY(i) * (1 - 0.9 * p.getX(i) / len));
+  return geo;
+}
+
+// Lanka: a hilly island with a golden city climbing it.
+function lankaGeometry(r) {
+  var g = [], pts = [];
+  for (var i = 0; i <= 14; i++) {
+    var t = i / 14;
+    pts.push(new THREE.Vector2(280 * (1 - t) + 20, -12 + 130 * Math.pow(Math.sin(t * Math.PI / 2), 1.6)));
+  }
+  pts.push(new THREE.Vector2(0, 118));
+  var hill = new THREE.LatheGeometry(pts, 28).toNonIndexed(), hp = hill.attributes.position;
+  for (i = 0; i < hp.count; i++) {
+    var hx = hp.getX(i), hz = hp.getZ(i), rr = Math.hypot(hx, hz), a = Math.atan2(hz, hx);
+    hp.setY(i, hp.getY(i) + Math.sin(a * 3) * 12 * (rr / 300) + Math.sin(a * 7 + 1) * 6);
+  }
+  hill.computeVertexNormals();
+  g.push(tinted(hill, '#5e6a46'));
+  function hillY(rr) { return -12 + 130 * Math.pow(Math.sin((1 - (rr - 20) / 280) * Math.PI / 2), 1.6); }
+  var gold = ['#c8952e', '#b0802a', '#d8a83a', '#a8742a'];
+  for (i = 0; i < 260; i++) {
+    var rad = 30 + Math.pow(r(), 0.8) * 210, ang = r() * Math.PI * 2;
+    var x = Math.cos(ang) * rad, z = Math.sin(ang) * rad, y = hillY(rad) - 3, w = 6 + r() * 12, h = 8 + r() * 26 * (1.2 - rad / 260);
+    var col = gold[i % 4];
+    box(g, x - w / 2, x + w / 2, y, y + h, z - w / 2, z + w / 2, col);
+    if (r() < 0.35) spire(g, x, y + h, z, w * 0.45, w * 1.4, col, '#ffd060');
+    else if (r() < 0.4) g.push(tinted(new THREE.SphereGeometry(w * 0.4, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(x, y + h, z), col));
+  }
+  // The palace crowning the hill.
+  box(g, -26, 26, 100, 126, -26, 26, '#d8a83a');
+  spire(g, 0, 126, 0, 20, 60, '#e0b040', '#ffe080');
+  [[-18, -18], [18, -18], [-18, 18], [18, 18]].forEach(function (c) { spire(g, c[0], 126, c[1], 7, 26, '#d8a83a', '#ffe080'); });
+  return merge(g).translate(LANKA.x, 0, LANKA.z);
+}
+
+// The mountain of herbs: a rough rock with a flat-ish underside.
+function mountainGeometry(r) {
+  var geo = new THREE.IcosahedronGeometry(30, 3), p = geo.attributes.position, cols = [], v = new THREE.Vector3();
+  var seeds = [r() * 9, r() * 9, r() * 9];
+  for (var i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).normalize();
+    var n = 1 + 0.28 * Math.sin(v.x * 4 + seeds[0]) * Math.sin(v.z * 3 + seeds[1]) + 0.12 * Math.sin(v.y * 9 + seeds[2]);
+    var up = v.y > 0 ? 1 + v.y * 0.9 : 0.55;
+    p.setXYZ(i, v.x * 30 * n, v.y * 30 * n * up, v.z * 30 * n);
+    var c = new THREE.Color('#4a3e34').lerp(new THREE.Color('#3a5a2a'), smooth(0.1, 0.6, v.y));
+    cols.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function renderer3d(canvas, scene, env) {
+  var small = isSmall(), r = rng(1104);
+  var tr = tracks(TL || { start: function () { return 0; }, end: function () { return 0; }, total: 1 });
+  var gl = makeRenderer(canvas, { clear: '#0a0d20' });
+  var world = new THREE.Scene();
+  world.fog = new THREE.FogExp2('#1a1a3a', 0.00055);
+  var camera = new THREE.PerspectiveCamera(55, 1, 0.3, 9000);
+  camera.rotation.order = 'YXZ';
+
+  // ── Sky: gradient, sun glow, the fire's glow over Lanka; stars; the sun ─
+  var sky = new THREE.Group();
+  world.add(sky);
+  var lankaDir = LANKA.clone().normalize();
+  var skyU = {
+    uTop: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uHor: { value: new THREE.Color() },
+    uGlow: { value: new THREE.Color() }, uSunCol: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, -0.1, -1) },
+    uFire: { value: 0 }, uLanka: { value: new THREE.Vector2(lankaDir.x, lankaDir.z).normalize() }
+  };
+  sky.add(new THREE.Mesh(new THREE.SphereGeometry(5000, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uHor; uniform vec3 uGlow; uniform vec3 uSunCol; uniform vec3 uSun;\n' +
+      'uniform float uFire; uniform vec2 uLanka; varying vec3 vP;\n' +
+      'void main(){ vec3 d = normalize(vP); float h = max(d.y, 0.0);\n' +
+      ' vec3 c = mix(uHor, uMid, smoothstep(0.0, 0.16, h)); c = mix(c, uTop, smoothstep(0.12, 0.65, h));\n' +
+      ' vec2 dz = normalize(d.xz + 1e-5);\n' +
+      ' float az = 0.5 + 0.5 * dot(dz, normalize(uSun.xz + 1e-5));\n' +
+      ' c += uGlow * pow(az, 5.0) * exp(-h * 6.0);\n' +
+      ' float lz = max(dot(dz, uLanka), 0.0);\n' +
+      ' c += vec3(1.0, 0.32, 0.06) * uFire * (pow(lz, 600.0) * exp(-h * 16.0) * 1.3 + pow(lz, 40.0) * exp(-h * 9.0) * 0.35);\n' +
+      ' float s = max(dot(d, normalize(uSun)), 0.0);\n' +
+      ' c += uSunCol * (pow(s, 8.0) * 0.45 + pow(s, 60.0) * 1.1);\n' +
+      ' gl_FragColor = vec4(c, 1.0);\n #include <tonemapping_fragment>\n #include <colorspace_fragment>\n }'
+  })));
+  var stars = starField(r, small ? 1400 : 2800, 4500, 0.04, 1.3);
+  sky.add(stars);
+  // The sun's disc, cut at the horizon, and the dark disc that swallows it.
+  var sunMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: false,
+    uniforms: { uCol: { value: new THREE.Color('#ffe6a0') }, uA: { value: 0 }, uE: { value: 0 }, uCut: { value: 0 } },
+    vertexShader: 'varying vec3 vW; varying vec2 vUv; void main(){ vUv = uv; vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }',
+    fragmentShader: 'uniform vec3 uCol; uniform float uA; uniform float uE; uniform float uCut; varying vec3 vW; varying vec2 vUv;\n' +
+      'void main(){ if (vW.y - cameraPosition.y < uCut) discard; vec2 p = (vUv - 0.5) * 2.0; float d = length(p);\n' +
+      ' float core = smoothstep(0.30, 0.28, d), halo = exp(-d * 5.0) * 0.55 * (1.0 - core);\n' +
+      ' vec2 oc = vec2(mix(0.62, 0.0, uE), mix(0.16, 0.0, uE)); float od = length(p - oc);\n' +
+      ' float occ = smoothstep(0.315, 0.295, od) * smoothstep(0.0, 0.05, uE);\n' +
+      ' float corona = exp(-abs(od - 0.31) * 26.0) * uE * uE * (1.0 - core * (1.0 - occ));\n' +
+      ' vec3 col = mix(vec3(1.0, 0.42, 0.14), uCol * 1.25, core); float a = core + halo;\n' +
+      ' col = mix(col, vec3(0.05, 0.02, 0.012), occ); a = max(a, occ * 0.97);\n' +
+      ' col += vec3(1.0, 0.72, 0.42) * corona * 1.4; a = max(a, corona);\n' +
+      ' gl_FragColor = vec4(col, clamp(a, 0.0, 1.0) * uA);\n #include <colorspace_fragment>\n }'
+  });
+  var sunDisc = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), sunMat);
+  sky.add(sunDisc);
+
+  var hemi = new THREE.HemisphereLight('#5a6aa0', '#1e1812', 0.6);
+  var sunLight = new THREE.DirectionalLight('#ffc27a', 0);
+  var moon = new THREE.DirectionalLight('#8aa0e0', 1.2);
+  moon.position.set(-300, 400, 200);
+  world.add(hemi, sunLight, sunLight.target, moon);
+
+  // ── The shore: cliff, rocks and trees ───────────────────────────────────
+  var cRock = new THREE.Color('#8a7664'), cGrass = new THREE.Color('#5e7440'), cDry = new THREE.Color('#9a8858'), cWet = new THREE.Color('#3a322c');
+  var land = terrain(1500, small ? 150 : 230, 0, 690, height, new THREE.MeshLambertMaterial({ vertexColors: true }), function (x, z, y) {
+    var d = z - edgeZ(x), c = new THREE.Color();
+    if (d < 0) return c.copy(cRock).lerp(cWet, smooth(4, -4, y));
+    return c.copy(cGrass).lerp(cDry, 0.35 + 0.35 * Math.sin(x * 0.05 + z * 0.03)).lerp(cRock, smooth(3, 0, d) * 0.6);
+  });
+  world.add(land);
+  var rockGeo = tinted(new THREE.IcosahedronGeometry(1, 0), '#7a6a5c');
+  var rocks = new THREE.InstancedMesh(rockGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), 90);
+  var up = new THREE.Vector3(0, 1, 0), axis = new THREE.Vector3();
+  scatter(rocks, 400, function (i, p, q, s) {
+    var x = (r() - 0.5) * 420, z = edgeZ(x) - 9 - r() * 10;
+    p.set(x, -1.5 + r() * 2, z);
+    q.setFromAxisAngle(axis.set(r(), r(), r()).normalize(), r() * 3);
+    s.set(1.5 + r() * 3, 1 + r() * 2.5, 1.5 + r() * 3);
+  });
+  world.add(rocks);
+  var trees = new THREE.InstancedMesh(broadleafGeometry(r, '#3a2c22'), new THREE.MeshLambertMaterial({ vertexColors: true }), small ? 160 : 320);
+  scatter(trees, 3000, function (i, p, q, s, c) {
+    var x = (r() - 0.5) * 900, z = 12 + Math.pow(r(), 1.4) * 600;
+    if (z - edgeZ(x) < 14 || Math.hypot(x - SHRINE.x, z - SHRINE.z) < 26 || Math.hypot(x - 6, z - 16) < 30) return false;
+    p.set(x, height(x, z) - 0.3, z);
+    q.setFromAxisAngle(up, r() * 6.28);
+    s.setScalar(0.8 + r() * 0.9);
+    c.setRGB(0.3 + r() * 0.1, 0.42 + r() * 0.1, 0.2);
+  });
+  world.add(trees);
+
+  // ── The shrine, its bell, the diya, the flag ────────────────────────────
+  var shrine = new THREE.Group();
+  shrine.position.copy(SHRINE);
+  shrine.rotation.y = SHRINE_TURN;
+  world.add(shrine);
+  shrine.add(new THREE.Mesh(shrineGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true })));
+  var bellMesh = new THREE.Mesh(bellGeometry(), new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 80, specular: '#ffd890', side: THREE.DoubleSide }));
+  var bellPivot = new THREE.Group();
+  bellPivot.position.set(0, 3.8, -3.4);
+  bellMesh.position.y = -1.4;
+  bellPivot.add(bellMesh);
+  shrine.add(bellPivot);
+  // Lamplight from the sanctum and the diya on the threshold.
+  var flameTex = softSprite('rgba(255,210,140,1)', 'rgba(255,120,40,0)');
+  var diya = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, color: '#ffb060', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  diya.position.set(0, 0.95, -1.9);
+  diya.scale.set(0.5, 0.7, 1);
+  shrine.add(diya);
+  var diyaLight = new THREE.PointLight('#ff9a48', 2, 18, 1.6);
+  diyaLight.position.set(0, 1.6, -3);
+  shrine.add(diyaLight);
+  var sanctum = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, color: '#ff7a2a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.6 }));
+  sanctum.position.set(0, 2.0, -1.6);
+  sanctum.scale.set(1.6, 2.4, 1);
+  shrine.add(sanctum);
+
+  var poleH = 11.5;
+  var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, poleH, 6).translate(0, poleH / 2, 0), new THREE.MeshLambertMaterial({ color: '#6a5030' }));
+  pole.position.copy(FLAG);
+  world.add(pole);
+  var FLEN = 4.6, flagU = { uTime: { value: 0 }, uWind: { value: 0 } };
+  var flagMat = new THREE.MeshLambertMaterial({ color: '#ff6a10', emissive: '#5a1a00', side: THREE.DoubleSide });
+  flagMat.onBeforeCompile = function (sh) {
+    Object.assign(sh.uniforms, flagU);
+    sh.vertexShader = 'uniform float uTime; uniform float uWind; varying float vFold;\n' + sh.vertexShader
+      .replace('#include <beginnormal_vertex>',
+        'float fx = position.x / ' + FLEN.toFixed(2) + ';\n' +
+        'float amp = (0.12 + uWind * 0.55) * fx, ph = position.x * 1.5 - uTime * (2.5 + uWind * 6.0) + position.y * 0.4;\n' +
+        'float wz = sin(ph) * amp + sin(ph * 2.3 + 1.0) * amp * 0.25;\n' +
+        'float dzdx = cos(ph) * 1.5 * amp + sin(ph) * (0.12 + uWind * 0.55) / ' + FLEN.toFixed(2) + ';\n' +
+        'vFold = cos(ph);\n' +
+        'vec3 objectNormal = normalize(vec3(-dzdx, 0.0, 1.0));')
+      .replace('#include <begin_vertex>',
+        'vec3 transformed = vec3(position.x * (1.0 - (1.0 - uWind) * 0.25 * fx), position.y - (1.0 - uWind) * fx * fx * 0.9, position.z + wz);');
+    sh.fragmentShader = 'varying float vFold;\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= 0.8 + 0.2 * vFold;');
+  };
+  var flag = new THREE.Mesh(flagGeometry(FLEN, 2.6), flagMat);
+  flag.position.set(FLAG.x + 0.08, FLAG.y + poleH - 1.5, FLAG.z);
+  world.add(flag);
+  world.add(new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6).translate(FLAG.x, FLAG.y + poleH + 0.1, FLAG.z), new THREE.MeshLambertMaterial({ color: '#d8a030' })));
+
+  // ── Lanka, its fire and embers ─────────────────────────────────────────
+  var lankaMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#000000' });
+  world.add(new THREE.Mesh(lankaGeometry(r), lankaMat));
+  var fireGlow = [];
+  for (var i = 0; i < 14; i++) {
+    var gs = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, color: '#ff6a1a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+    var ga = r() * 6.28, gr = 20 + r() * 190;
+    gs.position.set(LANKA.x + Math.cos(ga) * gr, 40 + (1 - gr / 220) * 90 + r() * 40, LANKA.z + Math.sin(ga) * gr);
+    gs.scale.setScalar(120 + r() * 140);
+    world.add(gs);
+    fireGlow.push(gs);
+  }
+  var fireLight = new THREE.PointLight('#ff6a1a', 0, 900, 1.2);
+  fireLight.position.set(LANKA.x, 160, LANKA.z + 120);
+  world.add(fireLight);
+  var NE = small ? 500 : 1100, ePos = new Float32Array(NE * 3), eSeed = new Float32Array(NE);
+  for (i = 0; i < NE; i++) {
+    var ea = r() * 6.28, er = Math.sqrt(r()) * 230;
+    ePos.set([LANKA.x + Math.cos(ea) * er, r() * 360, LANKA.z + Math.sin(ea) * er], i * 3);
+    eSeed[i] = r();
+  }
+  var emberGeo = new THREE.BufferGeometry();
+  emberGeo.setAttribute('position', new THREE.BufferAttribute(ePos, 3));
+  emberGeo.setAttribute('aSeed', new THREE.BufferAttribute(eSeed, 1));
+  var emberU = { uTime: { value: 0 }, uFire: { value: 0 }, uScale: { value: 400 } };
+  var embers = new THREE.Points(emberGeo, new THREE.ShaderMaterial({
+    uniforms: emberU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'uniform float uTime; uniform float uFire; uniform float uScale; attribute float aSeed; varying float vA;\n' +
+      'void main(){ vec3 p = position; float y = mod(p.y + uTime * (14.0 + aSeed * 22.0), 360.0);\n' +
+      ' p.y = y + 20.0; p.x += sin(uTime * 0.6 + aSeed * 30.0) * 8.0 + y * 0.25;\n' +
+      ' vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;\n' +
+      ' vA = uFire * (1.0 - y / 360.0) * (0.6 + 0.4 * sin(uTime * 7.0 + aSeed * 50.0));\n' +
+      ' gl_PointSize = max(2.2 * uScale / -mv.z, 1.2); }',
+    fragmentShader: 'varying float vA; void main(){ vec2 p = gl_PointCoord - 0.5; float a = exp(-dot(p, p) * 16.0) * vA; if (a < 0.01) discard;\n' +
+      ' gl_FragColor = vec4(1.0, 0.55, 0.18, a);\n #include <colorspace_fragment>\n }'
+  }));
+  embers.frustumCulled = false;
+  world.add(embers);
+
+  // ── The mountain of herbs ──────────────────────────────────────────────
+  var mountain = new THREE.Group();
+  mountain.add(new THREE.Mesh(mountainGeometry(r), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#0a1a06' })));
+  var herbPos = [];
+  for (i = 0; i < (small ? 260 : 520); i++) {
+    var hv = new THREE.Vector3(r() * 2 - 1, 0.2 + r() * 0.8, r() * 2 - 1).normalize();
+    herbPos.push(hv.x * 34, hv.y * 34 * (1 + hv.y * 0.9) * 0.98, hv.z * 34);
+  }
+  var herbGeo = new THREE.BufferGeometry();
+  herbGeo.setAttribute('position', new THREE.Float32BufferAttribute(herbPos, 3));
+  var herbMat = new THREE.PointsMaterial({ color: '#b8ff7a', size: 3.4, map: softSprite('rgba(220,255,170,1)', 'rgba(120,255,80,0)'),
+                                          transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  mountain.add(new THREE.Points(herbGeo, herbMat));
+  var herbHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softSprite('rgba(200,255,150,0.6)', 'rgba(120,255,80,0)'), transparent: true,
+                                                              depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 }));
+  herbHalo.scale.setScalar(190);
+  mountain.add(herbHalo);
+  var herbLight = new THREE.PointLight('#9aff6a', 0, 400, 1.2);
+  mountain.add(herbLight);
+  world.add(mountain);
+  var HERB = new THREE.CatmullRomCurve3([new THREE.Vector3(-1100, 340, -900), new THREE.Vector3(-300, 190, -520),
+                                         new THREE.Vector3(250, 170, -330), new THREE.Vector3(900, 260, -120)]);
+
+  // ── The sea ────────────────────────────────────────────────────────────
+  var waterMat = oceanMaterial({ color: '#0b1628', specular: '#ffd09a', shininess: 110, waves: SWELL });
+  var water = oceanMesh(waterMat, 4200, small ? 280 : 460);
+  world.add(water);
+  // Beyond it a flat sea to the horizon, low enough that the waves cover it
+  // without the two fighting for depth far out.
+  var farMat = oceanMaterial({ color: '#0b1628', specular: '#ffd09a', shininess: 110, waves: [] });
+  var farSea = oceanMesh(farMat, 30000, 8);
+  world.add(farSea);
+  var wu = waterMat.userData.uniforms;
+  // The roar's ring racing out over the water.
+  var ring = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 128).rotateX(-Math.PI / 2),
+                            new THREE.MeshBasicMaterial({ color: '#ffd090', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+  world.add(ring);
+
+  // ── Things that travel with the camera ─────────────────────────────────
+  var motes = particleField({ count: small ? 300 : 600, box: [40, 26, 40], fall: [-1.1, -0.35], size: 0.24, color: '#ffc860',
+                              map: softSprite('rgba(255,220,140,1)', 'rgba(255,180,60,0)'), sway: 0.5 });
+  motes.points.material.blending = THREE.AdditiveBlending;
+  world.add(motes.points);
+  var petalTex = (function () {
+    var c = document.createElement('canvas');
+    c.width = c.height = 32;
+    var x = c.getContext('2d');
+    x.fillStyle = '#fff';
+    x.beginPath();
+    x.ellipse(16, 16, 13, 7, 0.6, 0, Math.PI * 2);
+    x.fill();
+    var t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  var petals = particleField({ count: small ? 400 : 900, box: [36, 24, 36], fall: [0.9, 1.8], size: 0.24, map: petalTex, alphaTest: 0.4,
+                               colors: ['#ff8c10', '#ffb52e', '#f06a14', '#ffd04a', '#e84a10'], sway: 0.9 });
+  world.add(petals.points);
+
+  // Dark wisps that gather and are flung away.
+  var smokeTex = softSprite('rgba(255,255,255,0.9)', 'rgba(255,255,255,0)'), wisps = new THREE.Group(), wispList = [];
+  for (i = 0; i < 26; i++) {
+    var ws = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, color: '#140a18', transparent: true, depthWrite: false, opacity: 0 }));
+    ws.userData = { a: (i / 26) * 6.28 + r() * 0.2, y: -6 + r() * 14, s: 10 + r() * 12, spin: 0.15 + r() * 0.2 };
+    wisps.add(ws);
+    wispList.push(ws);
+  }
+  world.add(wisps);
+
+  // Eight lamps, then nine, in two rings before us.
+  var lampGroup = new THREE.Group(), lampList = [];
+  for (i = 0; i < 17; i++) {
+    var inner = i < 8, k2 = inner ? i : i - 8, nn = inner ? 8 : 9;
+    var ls = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, color: inner ? '#ffd27a' : '#ff9a3a', transparent: true, depthWrite: false,
+                                                         blending: THREE.AdditiveBlending, opacity: 0 }));
+    ls.userData = { a: k2 / nn * 6.28 + (inner ? 0 : 0.35), rad: inner ? 7 : 12, at: (i + 0.5) / 17, dir: inner ? 1 : -1 };
+    lampGroup.add(ls);
+    lampList.push(ls);
+  }
+  world.add(lampGroup);
+
+  // ── Colour ramps: night, first light, saffron dawn, sunrise, morning ────
+  var RAMP = {
+    top: ['#04061a', '#121c46', '#2a3e7a', '#3a68a8', '#5a90cc'],
+    mid: ['#0a1030', '#2c2c5c', '#a0505a', '#e8904a', '#a8c8e0'],
+    hor: ['#1a1a3a', '#6a3a5a', '#f07a30', '#ffae50', '#f4dcb0'],
+    glow: ['#120a22', '#5a2a40', '#ff5a14', '#ff9a30', '#ffc070']
+  };
+  var cB = new THREE.Color(), tmp = new THREE.Color(), sunDir = new THREE.Vector3(), H = 800;
+  function ramp(list, t, out) {
+    var x = clamp(t, 0, 1) * (list.length - 1), i0 = Math.min(Math.floor(x), list.length - 2);
+    return out.set(list[i0]).lerp(cB.set(list[i0 + 1]), x - i0);
+  }
+
+  var look = new THREE.Vector3(), tan = new THREE.Vector3(), fwd = new THREE.Vector3(), lankaLook = new THREE.Vector3(LANKA.x, 70, LANKA.z);
+  var dim = new THREE.Color();
+
+  function frame(f) {
+    var u = f.u, time = f.time, dt = f.dt;
+    var cam = tr.cam(u), gaze = clamp(tr.gaze(u), 0, 1), calm = Math.max(tr.calm(u), 0.02), wind = clamp(tr.wind(u), 0, 1);
+    var dawn = clamp(tr.dawn(u), 0, 1), fire = clamp(tr.fire(u), 0, 1), herb = clamp(tr.herb(u), 0, 1), sunUp = clamp(tr.sun(u), 0, 1);
+    var ecl = clamp(tr.eclipse(u), 0, 1), roarT = clamp(tr.roar(u), 0, 1), mist = clamp(tr.mist(u), 0, 1), flee = clamp(tr.flee(u), 0, 1);
+    var lamps = clamp(tr.lamps(u), 0, 1), petalAmt = clamp(tr.petals(u), 0, 1), moteAmt = clamp(tr.motes(u), 0, 1);
+
+    // ── Camera: along the path, turned towards Lanka by `gaze` ───────────
+    var t = clamp(cam, 0, 1);
+    PATH.getPointAt(t, camera.position);
+    camera.position.y += Math.sin(time * 0.6) * 0.08;
+    // Along the path, levelled a little, so a climb or a dive reads as one
+    // without staring at the sky or the ground.
+    PATH.getTangentAt(t, tan);
+    look.set(tan.x, tan.y * 0.5 - 0.08, tan.z).normalize();
+    fwd.copy(lankaLook).sub(camera.position).normalize();
+    look.lerp(fwd, gaze).normalize().add(camera.position);
+    camera.lookAt(look);
+    var yaw = tr.yaw(u), pitch = tr.pitch(u);
+    if (camera.aspect < 1) pitch += 0.06;
+    var shake = Math.sin(Math.PI * roarT) * (env.reduceMotion ? 0.1 : 1);
+    camera.rotateY(yaw - f.mx * 0.14 + Math.sin(time * 37) * 0.012 * shake);
+    camera.rotateX(pitch - f.my * 0.06 + Math.sin(time * 41 + 1) * 0.01 * shake);
+    sky.position.copy(camera.position);
+    water.userData.follow(camera.position);
+    farSea.position.set(camera.position.x, -3, camera.position.z);
+
+    // ── Sky, sun and light ───────────────────────────────────────────────
+    var tone = dawn * (1 - 0.55 * ecl);
+    var el = lerp(-0.05, 0.42, sunUp);
+    sunDir.set(Math.sin(SUN_AZ) * Math.cos(el), Math.sin(el), -Math.cos(SUN_AZ) * Math.cos(el));
+    skyU.uSun.value.copy(sunDir);
+    ramp(RAMP.top, tone, skyU.uTop.value);
+    ramp(RAMP.mid, tone, skyU.uMid.value);
+    var hor = ramp(RAMP.hor, tone, skyU.uHor.value);
+    ramp(RAMP.glow, tone, skyU.uGlow.value);
+    skyU.uFire.value = fire * (1 - dawn * 0.5);
+    skyU.uSunCol.value.set('#ffa040').multiplyScalar(smooth(0.0, 0.25, sunUp) * (0.6 + sunUp) * (1 - 0.9 * ecl));
+    var sunDist = 3600, sunSize = lerp(720, 380, smooth(0.4, 1, sunUp));
+    sunDisc.position.copy(sunDir).multiplyScalar(sunDist);
+    sunDisc.scale.setScalar(sunSize);
+    sunDisc.lookAt(camera.position.x, camera.position.y, camera.position.z);
+    sunMat.uniforms.uA.value = smooth(0.0, 0.12, sunUp);
+    sunMat.uniforms.uE.value = ecl;
+    sunMat.uniforms.uCut.value = -sunDist * 0.012;
+    sunMat.uniforms.uCol.value.set('#ff8a4a').lerp(tmp.set('#fff0c0'), smooth(0.25, 0.8, sunUp));
+    stars.material.opacity = 0.85 * (1 - smooth(0.15, 0.6, dawn)) + 0.4 * ecl * (1 - smooth(0.6, 0.9, dawn));
+    world.fog.color.copy(hor).multiplyScalar(lerp(0.9, 0.95, tone));
+    world.fog.density = lerp(0.0005, 0.00034, tone);
+    gl.setClearColor(hor);
+
+    sunLight.position.copy(camera.position).addScaledVector(sunDir, 600);
+    sunLight.target.position.copy(camera.position);
+    sunLight.intensity = (smooth(0.0, 0.6, sunUp) * 2.2 + dawn * 0.35) * (1 - ecl);
+    sunLight.color.set('#ff9a50').lerp(tmp.set('#fff0d8'), smooth(0.3, 1, sunUp));
+    hemi.intensity = (0.9 + dawn * 0.5) * (1 - 0.4 * ecl);
+    moon.intensity = 1.2 * (1 - smooth(0.2, 0.6, dawn));
+    hemi.color.set('#4a5a90').lerp(tmp.set('#ffd0a0'), smooth(0.4, 1, tone));
+    hemi.groundColor.set('#1a1410').lerp(tmp.set('#5a4030'), tone);
+
+    // ── Sea: a mirror for the first doha, heaving for the roar ────────────
+    wu.uTime.value = time;
+    wu.uAmp.value = calm;
+    wu.uFoamAmt.value = smooth(1.0, 2.0, calm) * 0.8;
+    farMat.userData.uniforms.uSky.value.copy(hor).multiplyScalar(lerp(0.5, 0.42, tone));
+    wu.uSky.value.copy(hor).multiplyScalar(lerp(0.5, 0.42, tone)).lerp(dim.set('#ff5a14'), fire * 0.12);
+
+    // ── Shrine and flag ──────────────────────────────────────────────────
+    var flick = 0.85 + 0.15 * Math.sin(time * 11) * Math.sin(time * 6.7);
+    diya.material.opacity = flick;
+    diya.scale.set(0.45 + flick * 0.1, 0.62 + flick * 0.14, 1);
+    diyaLight.intensity = 3.2 * flick * (1 - smooth(0.5, 1, dawn) * 0.5);
+    sanctum.material.opacity = 0.5 * flick;
+    flagU.uTime.value = time;
+    flagU.uWind.value = wind;
+    flagMat.emissive.set('#5a1a00').multiplyScalar(1 - dawn * 0.6);
+    bellPivot.rotation.x = Math.sin(time * 2.2) * 0.04 * wind + bellSwing * Math.sin(time * 4.5);
+    bellSwing = Math.max(0, bellSwing - dt * 0.12);
+
+    // ── Lanka burning ────────────────────────────────────────────────────
+    // Lit windows by night, fire, then the gold catching the morning.
+    lankaMat.emissive.set('#ff5a10').multiplyScalar(fire * 0.55).add(tmp.set('#3a2408').multiplyScalar((1 - dawn) * 0.6))
+      .add(tmp.set('#5a3a08').multiplyScalar(smooth(0.4, 0.9, dawn) * 0.5));
+    fireGlow.forEach(function (g, k) { g.material.opacity = fire * (0.35 + 0.15 * Math.sin(time * (2 + k * 0.3) + k)); });
+    fireLight.intensity = fire * 9000 * flick;
+    emberU.uTime.value = env.reduceMotion ? time * 0.4 : time;
+    emberU.uFire.value = fire;
+    emberU.uScale.value = H / (2 * Math.tan(camera.fov * Math.PI / 360));
+
+    // ── The mountain of herbs crosses the sky ────────────────────────────
+    var hv = herb > 0.001 && herb < 0.999;
+    mountain.visible = hv;
+    if (hv) {
+      HERB.getPoint(herb, mountain.position);
+      mountain.rotation.set(0.12, time * 0.08, Math.sin(time * 0.3) * 0.05);
+      var hglow = smooth(0, 0.1, herb) * (1 - smooth(0.9, 1, herb));
+      herbMat.opacity = hglow * (0.75 + 0.25 * Math.sin(time * 3));
+      herbHalo.material.opacity = 0.45 * hglow;
+      herbLight.intensity = 4000 * hglow;
+    }
+
+    // ── The roar: a ring out across the water ────────────────────────────
+    if (roarT > 0.001 && roarT < 0.999) {
+      fwd.set(0, 0, -1).applyQuaternion(camera.quaternion).setY(0).normalize();
+      ring.position.set(camera.position.x + fwd.x * 30, 0.6, camera.position.z + fwd.z * 30);
+      ring.scale.setScalar(8 + roarT * 900);
+      ring.material.opacity = Math.sin(Math.PI * roarT) * 0.9;
+      ring.visible = true;
+    } else ring.visible = false;
+
+    // ── Wisps ────────────────────────────────────────────────────────────
+    wisps.visible = mist > 0.001;
+    if (wisps.visible) {
+      wisps.position.copy(camera.position);
+      wispList.forEach(function (w) {
+        var d = w.userData, a = d.a + time * d.spin, rad = lerp(16, 26, 1 - mist) + flee * 160;
+        w.position.set(Math.cos(a) * rad, d.y + flee * 30, Math.sin(a) * rad);
+        w.scale.setScalar(d.s * (1 + flee * 2));
+        w.material.opacity = mist * 0.7;
+      });
+    }
+
+    // ── Eight lamps and nine ─────────────────────────────────────────────
+    lampGroup.visible = lamps > 0.001;
+    if (lampGroup.visible) {
+      // Beside the verse (panel 32 sits on the left), centred on a phone.
+      fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
+      lampGroup.position.copy(camera.position).addScaledVector(fwd, 34)
+        .addScaledVector(tan.set(1, 0, 0).applyQuaternion(camera.quaternion), camera.aspect < 1 ? 0 : 13)
+        .addScaledVector(tan.set(0, 1, 0).applyQuaternion(camera.quaternion), camera.aspect < 1 ? 9 : 2);
+      lampGroup.quaternion.copy(camera.quaternion);
+      lampList.forEach(function (l, k) {
+        var d = l.userData, a = d.a + time * 0.12 * d.dir, on = smooth(d.at - 0.06, d.at, lamps);
+        l.position.set(Math.cos(a) * d.rad, Math.sin(a) * d.rad * 0.55, 0);
+        l.scale.setScalar(2.2 * on * (0.9 + 0.1 * Math.sin(time * 9 + k)));
+        l.material.opacity = on * flick;
+      });
+    }
+
+    // ── Motes and petals ─────────────────────────────────────────────────
+    var slow = env.reduceMotion;
+    motes.update({ dt: dt, time: time, wind: wind * 0.4, snow: moteAmt }, camera.position, slow);
+    petals.update({ dt: dt, time: time, wind: 0.15 + wind * 0.3, snow: petalAmt }, camera.position, slow);
+
+    gl.render(world, camera);
+  }
+  var bellSwing = 0;
+  scene._ring = function () { bellSwing = 0.25; };
+
+  return {
+    resize: function (w, h, dpr) {
+      fitCamera(gl, camera, w, h, dpr, small);
+      H = h * gl.getPixelRatio();
+    },
+    frame: frame,
+    destroy: function () { scene._ring = null; disposeAll(world, gl); }
+  };
+}
+
+// A bell cue that also swings the shrine's bell.
+function ringBell(play) {
+  return function (ac, out) { play(ac, out); if (CHALISA._ring) CHALISA._ring(); };
+}
+
+var CHALISA = {
+  renderer: renderer3d,
+  scrim: 0.6,
+  accent: '#ff8a2a',
+  align: ['left', 'right'],
+  // Only the dohas and the start of the chaupais are labelled; each chaupai
+  // carries its own number (॥१॥) at the end of its second line.
+  numeral: function (n) { return n <= 2 || n >= 43 ? 'दोहा' : n === 3 ? 'चौपाई' : ''; },
+  keys: function (T) {
+    TL = T;
+    return [[0, 0, 0, 0, 0], [T.total, 1, 0, 0, 0]];
+  },
+  sound: {
+    src: '/audio/ocean.mp3',
+    label: 'Play the shore: waves, temple bells, a conch and a roar',
+    volume: function () { return 0.22; },
+    cues: [
+      { stanza: 0, at: 0.4, play: ringBell(bell(660, 0.12)) },
+      { stanza: 2, at: 0.3, play: conch },
+      { stanza: 10, at: 0.8, play: bell(440, 0.1) },
+      { stanza: 24, at: 0.35, play: roar },
+      { stanza: 38, at: 0.3, play: ringBell(bells(523, 0.16, 3, 1.2)) },
+      { stanza: 41, at: 0.5, play: ringBell(bell(392, 0.18)) },
+      { stanza: 42, at: 0.4, play: conch }
+    ]
+  }
+};
+
+PI.register('chalisa', CHALISA);

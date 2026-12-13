@@ -2,7 +2,7 @@
 /* Verse, title and author use a book serif; the controls and explanation
    cards stay in the site's sans. The font is loaded in _layouts/default.html. */
 .poetry {
-    --poem-serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+    --poem-serif: 'Source Serif 4', 'Noto Serif Devanagari', Georgia, 'Times New Roman', serif;
     max-width: 680px;
     margin: 2rem auto 3rem;
     padding: 2rem 2.5rem 2.5rem;
@@ -158,6 +158,16 @@
 .poetry ul li:has(> p) {
     margin-bottom: 1.5em;
 }
+
+/* A line set wholly in italics is a gloss: the translation under the
+   original (Hanuman Chalisa). Smaller and softer, a little apart. */
+.poetry ul li:has(> em:only-child),
+.poetry ul li:has(> p > em:only-child) {
+    font-size: 0.86em;
+    opacity: 0.78;
+}
+
+.poetry ul li:not(:has(em)) + li:has(> em:only-child) { margin-top: 0.45em; }
 
 /* Indentation utility classes (from Ed. theme) */
 .indent-1  { padding-left: 1em; --indent: 1em; }
