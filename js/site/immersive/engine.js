@@ -21,6 +21,7 @@
  *   keys        keyframes [unit, camera, darkness, snowfall, wind, ...];
  *               "camera" means whatever the renderer wants (e.g. path progress)
  *   align       where each stanza sits: 'left' | 'right' | 'center'
+ *   phoneY      optional height of a stanza's centre on a phone, e.g. '62%'
  *   numeral     optional numeral(n) -> the label over stanza n (1-based);
  *               '' for none. Defaults to roman numerals.
  *   sound       optional { src, label, volume(row)?, cues: [{ stanza, at, play(audioCtx, out) }] }
@@ -339,6 +340,8 @@
       // Daylight scenes can ask for a heavier shadow behind the text.
       if (scene.scrim != null) section.style.setProperty('--pi-scrim', scene.scrim);
       if (scene.accent) section.style.setProperty('--pi-accent', scene.accent);
+      // Scenes that stage things in the upper half can lower the verse on phones.
+      if (scene.phoneY) section.style.setProperty('--pi-phone-y', scene.phoneY);
       var stage = el('div', 'pi-stage');
       var canvas = el('canvas', 'pi-canvas');
       canvas.setAttribute('aria-hidden', 'true');

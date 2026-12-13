@@ -358,7 +358,7 @@ html.pi-pending main::before {
 
 @media (max-width: 700px) {
     .pi-panel,
-    .pi-panel[data-align="right"] { --tx: -50%; left: 50%; right: auto; width: 90vw; text-align: center; }
+    .pi-panel[data-align="right"] { --tx: -50%; left: 50%; right: auto; width: 90vw; text-align: center; top: var(--pi-phone-y, 50%); }
     .pi-line { font-size: clamp(1.05rem, 4.9vw, 1.4rem); }
     .pi-gloss { font-size: clamp(0.9rem, 3.8vw, 1.05rem); }
     .pi-rail { display: none; }

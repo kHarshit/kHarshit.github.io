@@ -13,7 +13,11 @@
  *          edge, mace on his shoulder. बल बुधि बिद्या: strength, wisdom and
  *          knowledge come to us as three lights; हरहु कलेस: the wind blows
  *          the grey motes away as sparks.
- * 1-8      praise: gold motes rise from the shrine; first light.
+ * 1        Hanuman stands in light at the cliff edge.
+ * 2-8      a portrait of him, each line staged in turn: Ram and Anjani in
+ *          the sky, lightning, gold, the banner and thread, Shiva and
+ *          Kesari, lamps over land and sea, the path to Lanka, and Ram,
+ *          Lakshman and Sita in his heart (./chalisa-portrait.js).
  * 9-10     लंक जरावा: Lanka catches fire on the horizon.
  * 11       लाय सजीवन: a mountain of glowing herbs sails across the sky.
  * 18       लील्यो ताहि मधुर फल जानू: a red sun lifts out of the sea and is
@@ -35,7 +39,8 @@
  */
 import { THREE, isSmall, makeRenderer, fitCamera, tinted, merge, softSprite, starField, terrain,
          broadleafGeometry, scatter, particleField, oceanMaterial, oceanMesh, disposeAll } from '../kit.js';
-import { lightFigure, hanuman, ram } from '../figures.js';
+import { lightFigure, hanuman, hanumanBody, hanumanArm, ram, sharedUniforms, surfaceArea } from '../figures.js';
+import * as portrait from './chalisa-portrait.js';
 
 var PI = window.PoemImmersive;
 var clamp = PI.util.clamp, smooth = PI.util.smooth, lerp = PI.util.lerp, rng = PI.util.rng;
@@ -81,6 +86,33 @@ var SHOTS = {
   cliff: { pos: new THREE.Vector3(8.2, HANU.y + 2.1, 11.2), look: new THREE.Vector3(3.4, HANU.y + 2.6, 0.5),
            tallPos: new THREE.Vector3(8.74, HANU.y + 1.7, 14.4), tall: new THREE.Vector3(6.4, HANU.y - 4.0, 0.6) }
 };
+// Hanuman faces the cliff shot; the later sections move round him.
+var HANU_FACE = Math.atan2(SHOTS.cliff.pos.x - HANU.x, SHOTS.cliff.pos.z - HANU.z);
+// Where to look from P so that Q lands at (nx, ny) on screen (-1..1): on a
+// desktop (55°, 4:3) or a phone (70°, portrait, which frame() tilts up 0.06).
+var AIM_CAM = null;
+function aim(P, Q, nx, ny, tall) {
+  var cam = AIM_CAM || (AIM_CAM = new THREE.PerspectiveCamera());
+  cam.fov = tall ? 70 : 55;
+  cam.aspect = tall ? 375 / 812 : 4 / 3;
+  cam.updateProjectionMatrix();
+  cam.rotation.order = 'YXZ';
+  cam.position.copy(P);
+  var L = Q.clone(), q = new THREE.Vector3(), rt = new THREE.Vector3(), up = new THREE.Vector3();
+  var d = P.distanceTo(Q), ty = Math.tan(cam.fov * Math.PI / 360), tx = ty * cam.aspect;
+  for (var i = 0; i < 10; i++) {
+    cam.lookAt(L);
+    if (tall) cam.rotateX(0.06);
+    cam.updateMatrixWorld(true);
+    q.copy(Q).project(cam);
+    rt.set(1, 0, 0).applyQuaternion(cam.quaternion);
+    up.set(0, 1, 0).applyQuaternion(cam.quaternion);
+    L.addScaledVector(rt, (q.x - nx) * tx * d).addScaledVector(up, (q.y - ny) * ty * d);
+  }
+  return L;
+}
+Object.assign(SHOTS, portrait.shots({ HANU: HANU, FACE: HANU_FACE, LANKA: LANKA, height: height, aim: aim }));
+var SHOT_NAMES = Object.keys(SHOTS);
 
 // The flight: from behind the shrine, off the cliff, out to Lanka, round
 // and home to hang just off the cliff facing the shrine.
@@ -147,18 +179,19 @@ function tracks(T) {
     lamps: [[0, 0], [S(32) + 0.2, 0], [E(32) - 0.3, 1], [E(33), 1], [E(34), 0], [END, 0]],
     petals: [[0, 0], [S(41), 0], [S(42), 0.35], [E(42), 1], [END, 1]],
     // ── The opening dohas ──────────────────────────────────────────────
-    // Weights of the set-piece shots (they hand over to the path after).
-    shotAltar: [[0, 1], [E(0) - 0.1, 1], [S(1) + 0.55, 0], [END, 0]],
-    shotCliff: [[0, 0], [E(0) - 0.1, 0], [S(1) + 0.55, 1], [E(2) - 0.2, 1], [E(3), 0], [END, 0]],
+    // Weights of the set-piece shots (the portrait's take over from the cliff).
+    shot_altar: [[0, 1], [E(0) - 0.1, 1], [S(1) + 0.55, 0], [END, 0]],
+    shot_cliff: [[0, 0], [E(0) - 0.1, 0], [S(1) + 0.55, 1], [E(2) - 0.15, 1], [S(3) + 0.4, 0], [END, 0]],
     dust: [[0, 0], [S(0) + 0.05, 0], [S(0) + 0.65, 1], [END, 1]],        // gold dust lifts from the padukas
     polish: [[0, 0], [S(0) + 0.4, 0], [S(0) + 0.95, 1], [END, 1]],      // and wipes the mirror clean
     vision: [[0, 0], [S(0) + 0.85, 0], [S(0) + 1.2, 1], [S(1) + 0.2, 1], [S(1) + 0.6, 0], [END, 0]],
     fruits: [[0, 0], [S(0) + 1.05, 0], [S(0) + 1.5, 1], [S(1) + 0.2, 1], [S(1) + 0.6, 0], [END, 0]],
     sorrow: [[0, 0], [S(1) + 0.05, 0], [S(1) + 0.45, 1], [END, 1]],     // grey motes: without wisdom
-    hanu: [[0, 0], [S(1) + 0.4, 0], [S(1) + 1.05, 1], [E(2), 1], [S(3) + 0.6, 0], [END, 0]],
+    hanu: [[0, 0], [S(1) + 0.4, 0], [S(1) + 1.05, 1], [E(9), 1], [S(10) + 0.6, 0], [END, 0]],
     gifts: [[0, 0], [S(1) + 0.95, 0], [S(1) + 1.45, 1], [END, 1]],      // strength, wisdom, knowledge
     clear: [[0, 0], [S(1) + 1.2, 0], [E(1) - 0.05, 1], [END, 1]]        // sorrows blown away
   };
+  Object.assign(o, portrait.tracks(S, E, END));
   o.cam = o.cam.map(function (k) { return [k[0], knot(k[1])]; });
   var out = {};
   Object.keys(o).forEach(function (k) { out[k] = track(o[k]); });
@@ -199,6 +232,27 @@ function roar(ac, out) {
   og.connect(out);
   o.start(t);
   o.stop(t + dur);
+}
+
+// Thunder for the thunderbolt body: a crack, then a low roll.
+function thunder(ac, out) {
+  var t = ac.currentTime, dur = 2.6, n = Math.floor(ac.sampleRate * dur);
+  var buf = ac.createBuffer(1, n, ac.sampleRate), ch = buf.getChannelData(0), last = 0;
+  for (var i = 0; i < n; i++) {
+    var x = i / ac.sampleRate, w = Math.random() * 2 - 1;
+    last = last * 0.985 + w * 0.015;
+    ch[i] = w * Math.exp(-x * 30) * 0.5 + last * 7 * Math.exp(-x * 1.4) * (0.6 + 0.4 * Math.sin(x * 9));
+  }
+  var src = ac.createBufferSource(), lp = ac.createBiquadFilter(), g = ac.createGain();
+  src.buffer = buf;
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(2400, t);
+  lp.frequency.exponentialRampToValueAtTime(180, t + 0.6);
+  g.gain.value = 0.55;
+  src.connect(lp);
+  lp.connect(g);
+  g.connect(out);
+  src.start(t);
 }
 
 // ── Geometry helpers ─────────────────────────────────────────────────────
@@ -312,7 +366,7 @@ function mountainGeometry(r) {
 function renderer3d(canvas, scene, env) {
   var small = isSmall(), r = rng(1104), tmpV3 = new THREE.Vector3();
   var TLx = TL || { start: function () { return 0; }, end: function () { return 0; }, total: 1 };
-  var tr = tracks(TLx), HANU_GONE = TLx.end(2);   // after the first chaupai Hanuman fades away
+  var tr = tracks(TLx), HANU_GONE = TLx.end(9);   // after the portrait Hanuman fades away
   var gl = makeRenderer(canvas, { clear: '#0a0d20' });
   var world = new THREE.Scene();
   world.fog = new THREE.FogExp2('#1a1a3a', 0.00055);
@@ -576,12 +630,20 @@ function renderer3d(canvas, scene, env) {
   world.add(new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6).translate(FLAG.x, FLAG.y + poleH + 0.1, FLAG.z), new THREE.MeshLambertMaterial({ color: '#d8a030' })));
 
   // ── Hanuman, gathered out of the wind at the cliff edge ─────────────────
-  var hanu = lightFigure(hanuman(), { rng: r, count: small ? 4500 : 9000, size: 0.03, whirl: 2.6, halo: flameTex, haloColor: '#ff9a40' });
-  hanu.group.position.copy(HANU);
-  hanu.group.scale.setScalar(HANU_SCALE);
-  hanu.group.rotation.y = Math.atan2(SHOTS.cliff.pos.x - HANU.x, SHOTS.cliff.pos.z - HANU.z);
-  world.add(hanu.group);
-  hanu.group.traverse(function (o) { o.renderOrder = 11; });   // shines through the haze of sorrow
+  // A rig in his own frame: the body with the mace arm, and the left arm
+  // apart so the portrait can change it. All share one tint and shine.
+  var rig = new THREE.Group();
+  rig.position.copy(HANU);
+  rig.scale.setScalar(HANU_SCALE);
+  rig.rotation.order = 'YXZ';
+  rig.rotation.y = HANU_FACE;
+  world.add(rig);
+  var hanuShared = sharedUniforms(), HD = (small ? 4500 : 9000) / surfaceArea(hanuman());
+  var hanu = lightFigure(hanumanBody().concat(hanumanArm('mace')), { rng: r, density: HD, size: 0.03, whirl: 2.6, halo: flameTex,
+                                                                      haloColor: '#ff9a40', shared: hanuShared });
+  var hanuHip = lightFigure(hanumanArm('hip'), { rng: r, density: HD, size: 0.03, whirl: 0.5, center: [0.45, 1.35, 0], shared: hanuShared });
+  rig.add(hanu.group, hanuHip.group);
+  rig.traverse(function (o) { o.renderOrder = 11; });   // shines through the haze of sorrow
   var hanuLight = new THREE.PointLight('#ffa040', 0, 30, 1.4);
   hanuLight.position.copy(HANU).y += 2.6;
   world.add(hanuLight);
@@ -634,6 +696,11 @@ function renderer3d(canvas, scene, env) {
   haze.renderOrder = 10;
   haze.visible = false;
   world.add(haze);
+
+  // ── Chaupais 2-8: the portrait (chalisa-portrait.js) ────────────────────
+  var portraitFrame = portrait.build({ world: world, rig: rig, shared: hanuShared, hip: hanuHip, hanu: hanu, hanuLight: hanuLight,
+                                       r: r, small: small, density: HD, flameTex: flameTex, HANU: HANU, SCALE: HANU_SCALE, FACE: HANU_FACE,
+                                       LANKA: LANKA, SHRINE: SHRINE, height: height, edgeZ: edgeZ, SHOTS: SHOTS });
 
   // ── Lanka, its fire and embers ─────────────────────────────────────────
   var lankaMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#000000' });
@@ -789,21 +856,31 @@ function renderer3d(canvas, scene, env) {
     fwd.copy(lankaLook).sub(camera.position).normalize();
     look.lerp(fwd, gaze).normalize();
     // Set pieces take the camera off the path; their weights blend.
-    var wA = clamp(tr.shotAltar(u), 0, 1), wC = clamp(tr.shotCliff(u), 0, 1), W = Math.min(1, wA + wC);
-    if (W > 0.001) {
-      var tall = camera.aspect < 1;
-      shotPos.copy(tall && SHOTS.altar.tallPos || SHOTS.altar.pos).multiplyScalar(wA)
-        .addScaledVector(tall && SHOTS.cliff.tallPos || SHOTS.cliff.pos, wC).divideScalar(wA + wC);
-      shotLook.copy(tall ? SHOTS.altar.tall : SHOTS.altar.look).multiplyScalar(wA)
-        .addScaledVector(tall ? SHOTS.cliff.tall : SHOTS.cliff.look, wC).divideScalar(wA + wC);
-      var ew = W * W * (3 - 2 * W);
+    var Wsum = 0, ew = 0, tall = camera.aspect < 1;
+    shotPos.set(0, 0, 0);
+    shotLook.set(0, 0, 0);
+    for (var si = 0; si < SHOT_NAMES.length; si++) {
+      var sw0 = clamp(tr['shot_' + SHOT_NAMES[si]](u), 0, 1), sh = SHOTS[SHOT_NAMES[si]];
+      if (sw0 <= 0) continue;
+      Wsum += sw0;
+      shotPos.addScaledVector(tall && sh.tallPos || sh.pos, sw0);
+      shotLook.addScaledVector(tall ? sh.tall : sh.look, sw0);
+    }
+    if (Wsum > 0.001) {
+      shotPos.divideScalar(Wsum);
+      shotLook.divideScalar(Wsum);
+      var W = Math.min(1, Wsum);
+      ew = W * W * (3 - 2 * W);
+      // A slow drift, so a held shot still breathes.
+      shotPos.x += Math.sin(time * 0.21) * 0.05;
+      shotPos.y += Math.sin(time * 0.33) * 0.03;
       camera.position.lerp(shotPos, ew);
       fwd.copy(shotLook).sub(camera.position).normalize();
       look.lerp(fwd, ew).normalize();
     }
     look.add(camera.position);
     camera.lookAt(look);
-    var yaw = tr.yaw(u), pitch = tr.pitch(u);
+    var yaw = tr.yaw(u) * (1 - ew), pitch = tr.pitch(u) * (1 - ew);
     if (camera.aspect < 1) pitch += 0.06;
     var shake = Math.sin(Math.PI * roarT) * (env.reduceMotion ? 0.1 : 1);
     camera.rotateY(yaw - f.mx * 0.14 + Math.sin(time * 37) * 0.012 * shake);
@@ -943,10 +1020,12 @@ function renderer3d(canvas, scene, env) {
       d.glow.material.opacity = a * (0.7 + 0.3 * Math.sin(time * 3 + k * 2));
     });
 
-    var hf = clamp(tr.hanu(u), 0, 1);
-    hanu.set(hf, u > HANU_GONE ? smooth(0, 0.8, hf) : 1);   // gathers as a whirl, leaves as a fading breath
+    var hf = clamp(tr.hanu(u), 0, 1), ha = u > HANU_GONE ? smooth(0, 0.8, hf) : 1;
+    hanu.set(hf, ha);   // gathers as a whirl, leaves as a fading breath
     hanu.update(time, camera, H);
+    hanuHip.update(time, camera, H);
     hanuLight.intensity = 60 * smooth(0.3, 1, hf) * flick;
+    portraitFrame(u, time, dt, tr, camera, H, hf, ha);
     var gf = clamp(tr.gifts(u), 0, 1);
     tmpV.set(0, 0, -1).applyQuaternion(camera.quaternion);
     tmpV2.set(1, 0, 0).applyQuaternion(camera.quaternion);
@@ -967,7 +1046,7 @@ function renderer3d(canvas, scene, env) {
       sorrowG.position.copy(camera.position);
       sorrowG.quaternion.copy(camera.quaternion);
       var blow = cl * cl;
-      for (var si = 0; si < NS; si++) {
+      for (si = 0; si < NS; si++) {
         var sb = sorrowBase[si], q = si * 3;
         sorrowPos[q] = sb.x + Math.sin(time * 0.3 + sb.ph) * 0.3 + blow * (7 + sb.s * 9);
         sorrowPos[q + 1] = sb.y + Math.sin(time * 0.4 + sb.ph * 2) * 0.2 - 0.25 * (1 - sw) + blow * (2 + sb.s * 3);
@@ -1017,8 +1096,15 @@ var CHALISA = {
   renderer: renderer3d,
   scrim: 0.6,
   accent: '#ff8a2a',
-  // The opening swaps sides so the padukas, mirror and Hanuman stay clear.
-  align: Array.apply(null, Array(43)).map(function (_, i) { return i < 2 ? ['right', 'left'][i] : ['left', 'right'][i % 2]; }),
+  // The verse sits opposite each shot's subject: the opening swaps sides so
+  // the padukas, mirror and Hanuman stay clear; through chaupais 2–8 it stays
+  // right, since the shrine's flag would cross a verse on the left.
+  align: Array.apply(null, Array(43)).map(function (_, i) {
+    if (i >= 3 && i <= 9) return 'right';
+    return { 0: 'right', 1: 'left' }[i] || ['left', 'right'][i % 2];
+  }),
+  // On a phone the verse sits low, leaving the upper half to the scene.
+  phoneY: '63%',
   // Only the dohas and the start of the chaupais are labelled; each chaupai
   // carries its own number (॥१॥) at the end of its second line.
   numeral: function (n) { return n <= 2 || n >= 43 ? 'दोहा' : n === 3 ? 'चौपाई' : ''; },
@@ -1033,6 +1119,8 @@ var CHALISA = {
     cues: [
       { stanza: 0, at: 0.4, play: ringBell(bell(660, 0.12)) },
       { stanza: 2, at: 0.3, play: conch },
+      { stanza: 4, at: 0.12, play: thunder },
+      { stanza: 9, at: 0.55, play: ringBell(bell(587, 0.1)) },
       { stanza: 10, at: 0.8, play: bell(440, 0.1) },
       { stanza: 24, at: 0.35, play: roar },
       { stanza: 38, at: 0.3, play: ringBell(bells(523, 0.16, 3, 1.2)) },
