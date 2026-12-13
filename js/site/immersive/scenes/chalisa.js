@@ -3,11 +3,16 @@
  *
  * A small stone shrine on a sea cliff, a saffron pennant on a bamboo pole
  * beside it, a diya at the door. Out over the water, on the far horizon,
- * the golden city of Lanka. Nothing here is a figure: the verses are told
- * with the wind, the sea, fire, a mountain and the sun.
+ * the golden city of Lanka. Figures appear as light (../figures.js).
  *
- * दोहा 1   निज मनु मुकुरु सुधारि: the choppy sea stills to a mirror of stars.
- * दोहा 2   सुमिरौं पवन-कुमार: the wind rises and the flag lifts.
+ * दोहा 1   Under the porch, the guru's padukas on a lotus and a dusty
+ *          mirror. Gold dust lifts from the padukas and polishes the mirror
+ *          clean; in it Ram appears, bow in hand; four fruits of light rise.
+ * दोहा 2   बुद्धिहीन: grey motes of sorrow hang in the air. सुमिरौं पवन-कुमार:
+ *          the wind rises off the sea and gathers into Hanuman at the cliff
+ *          edge, mace on his shoulder. बल बुधि बिद्या: strength, wisdom and
+ *          knowledge come to us as three lights; हरहु कलेस: the wind blows
+ *          the grey motes away as sparks.
  * 1-8      praise: gold motes rise from the shrine; first light.
  * 9-10     लंक जरावा: Lanka catches fire on the horizon.
  * 11       लाय सजीवन: a mountain of glowing herbs sails across the sky.
@@ -30,6 +35,7 @@
  */
 import { THREE, isSmall, makeRenderer, fitCamera, tinted, merge, softSprite, starField, terrain,
          broadleafGeometry, scatter, particleField, oceanMaterial, oceanMesh, disposeAll } from '../kit.js';
+import { lightFigure, hanuman, ram } from '../figures.js';
 
 var PI = window.PoemImmersive;
 var clamp = PI.util.clamp, smooth = PI.util.smooth, lerp = PI.util.lerp, rng = PI.util.rng;
@@ -55,6 +61,26 @@ SHRINE.y = height(SHRINE.x, SHRINE.z);
 var SHRINE_TURN = -Math.PI / 4;            // its door looks out to sea, a little east
 var FLAG = new THREE.Vector3(0.5, 0, 1);
 FLAG.y = height(FLAG.x, FLAG.z);
+// Shrine-local coordinates (its door towards -z) in the world.
+function shrineToWorld(x, y, z) {
+  var c = Math.cos(SHRINE_TURN), s = Math.sin(SHRINE_TURN);
+  return new THREE.Vector3(SHRINE.x + c * x + s * z, SHRINE.y + y, SHRINE.z - s * x + c * z);
+}
+// Under the porch: the padukas on their lotus, the mirror behind them.
+var PADUKA = new THREE.Vector3(0.35, 0.8, -3.75), MIRROR = new THREE.Vector3(0.75, 0.8, -3.0), MR = 0.36;
+// Hanuman's light gathers at the cliff edge with the sea behind him.
+var HANU = new THREE.Vector3(6.4, 0, 0.6);
+HANU.y = height(HANU.x, HANU.z) - 0.1;
+var HANU_SCALE = 1.8;
+// Set pieces the camera leaves the path for: where it stands, what it
+// looks at, and on a portrait screen (verse centred) where it stands and
+// looks so the subject sits above the verse.
+var SHOTS = {
+  altar: { pos: shrineToWorld(0.2, 1.95, -6.1), look: shrineToWorld(-0.3, 1.45, -3.3),
+           tallPos: shrineToWorld(0.45, 2.5, -7.4), tall: shrineToWorld(0.55, -0.22, -3.75) },
+  cliff: { pos: new THREE.Vector3(8.2, HANU.y + 2.1, 11.2), look: new THREE.Vector3(3.4, HANU.y + 2.6, 0.5),
+           tallPos: new THREE.Vector3(8.74, HANU.y + 1.7, 14.4), tall: new THREE.Vector3(6.4, HANU.y - 4.0, 0.6) }
+};
 
 // The flight: from behind the shrine, off the cliff, out to Lanka, round
 // and home to hang just off the cliff facing the shrine.
@@ -101,10 +127,10 @@ function tracks(T) {
     cam: [[0, 0], [0.7, 0.04], [E(9), 0.63], [E(18), 1.62], [E(19), 2.0], [S(20) + 0.25, 2.12], [E(20), 3.7],
           [E(23), 4.6], [E(26), 5.0], [E(31), 6.0], [E(37), 7.75], [E(41), 8.8], [END, 9]],
     // How much the view turns towards Lanka instead of along the path.
-    gaze: [[0, 0.15], [S(10), 0.3], [S(10) + 0.6, 0.75], [E(11), 0.6], [S(12) + 0.4, 0.25], [E(18), 0.1], [E(19), 0.05],
+    gaze: [[0, 0], [E(2), 0], [S(4), 0.15], [S(10), 0.3], [S(10) + 0.6, 0.75], [E(11), 0.6], [S(12) + 0.4, 0.25], [E(18), 0.1], [E(19), 0.05],
            [E(20), 0.45], [E(23), 0.6], [E(26), 0.75], [E(28), 0.6], [E(31), 0.1], [END, 0]],
-    yaw: [[0, 0.05], [S(12), 0.05], [S(12) + 0.7, 0.32], [E(12), 0.05], [S(19), -0.3], [E(19), -0.28], [E(20), 0], [END, 0]],
-    pitch: [[0, -0.05], [S(0) + 0.3, -0.16], [E(1), -0.08], [S(12) + 0.7, 0.16], [E(12), 0], [S(19), 0.02], [E(19), 0.04],
+    yaw: [[0, 0], [E(2), 0], [S(4), 0.05], [S(12), 0.05], [S(12) + 0.7, 0.32], [E(12), 0.05], [S(19), -0.3], [E(19), -0.28], [E(20), 0], [END, 0]],
+    pitch: [[0, 0], [E(2), 0], [S(4), -0.08], [S(12) + 0.7, 0.16], [E(12), 0], [S(19), 0.02], [E(19), 0.04],
             [E(20), -0.06], [E(41), -0.04], [END, 0.02]],
     calm: [[0, 1], [S(0) + 0.3, 1], [E(0) - 0.3, 0.04], [S(2), 0.08], [E(17), 0.25], [E(20), 0.55], [S(24) + 0.2, 0.6],
            [S(24) + 0.7, 2.2], [E(24), 1.1], [E(26), 0.7], [END, 0.35]],
@@ -119,7 +145,19 @@ function tracks(T) {
     mist: [[0, 0], [S(25), 0], [S(25) + 0.55, 1], [S(25) + 0.9, 1], [E(25), 0], [END, 0]],
     flee: [[0, 0], [S(25) + 0.8, 0], [E(25), 1], [END, 1]],
     lamps: [[0, 0], [S(32) + 0.2, 0], [E(32) - 0.3, 1], [E(33), 1], [E(34), 0], [END, 0]],
-    petals: [[0, 0], [S(41), 0], [S(42), 0.35], [E(42), 1], [END, 1]]
+    petals: [[0, 0], [S(41), 0], [S(42), 0.35], [E(42), 1], [END, 1]],
+    // ── The opening dohas ──────────────────────────────────────────────
+    // Weights of the set-piece shots (they hand over to the path after).
+    shotAltar: [[0, 1], [E(0) - 0.1, 1], [S(1) + 0.55, 0], [END, 0]],
+    shotCliff: [[0, 0], [E(0) - 0.1, 0], [S(1) + 0.55, 1], [E(2) - 0.2, 1], [E(3), 0], [END, 0]],
+    dust: [[0, 0], [S(0) + 0.05, 0], [S(0) + 0.65, 1], [END, 1]],        // gold dust lifts from the padukas
+    polish: [[0, 0], [S(0) + 0.4, 0], [S(0) + 0.95, 1], [END, 1]],      // and wipes the mirror clean
+    vision: [[0, 0], [S(0) + 0.85, 0], [S(0) + 1.2, 1], [S(1) + 0.2, 1], [S(1) + 0.6, 0], [END, 0]],
+    fruits: [[0, 0], [S(0) + 1.05, 0], [S(0) + 1.5, 1], [S(1) + 0.2, 1], [S(1) + 0.6, 0], [END, 0]],
+    sorrow: [[0, 0], [S(1) + 0.05, 0], [S(1) + 0.45, 1], [END, 1]],     // grey motes: without wisdom
+    hanu: [[0, 0], [S(1) + 0.4, 0], [S(1) + 1.05, 1], [E(2), 1], [S(3) + 0.6, 0], [END, 0]],
+    gifts: [[0, 0], [S(1) + 0.95, 0], [S(1) + 1.45, 1], [END, 1]],      // strength, wisdom, knowledge
+    clear: [[0, 0], [S(1) + 1.2, 0], [E(1) - 0.05, 1], [END, 1]]        // sorrows blown away
   };
   o.cam = o.cam.map(function (k) { return [k[0], knot(k[1])]; });
   var out = {};
@@ -272,8 +310,9 @@ function mountainGeometry(r) {
 }
 
 function renderer3d(canvas, scene, env) {
-  var small = isSmall(), r = rng(1104);
-  var tr = tracks(TL || { start: function () { return 0; }, end: function () { return 0; }, total: 1 });
+  var small = isSmall(), r = rng(1104), tmpV3 = new THREE.Vector3();
+  var TLx = TL || { start: function () { return 0; }, end: function () { return 0; }, total: 1 };
+  var tr = tracks(TLx), HANU_GONE = TLx.end(2);   // after the first chaupai Hanuman fades away
   var gl = makeRenderer(canvas, { clear: '#0a0d20' });
   var world = new THREE.Scene();
   world.fog = new THREE.FogExp2('#1a1a3a', 0.00055);
@@ -369,7 +408,7 @@ function renderer3d(canvas, scene, env) {
   shrine.add(new THREE.Mesh(shrineGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true })));
   var bellMesh = new THREE.Mesh(bellGeometry(), new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 80, specular: '#ffd890', side: THREE.DoubleSide }));
   var bellPivot = new THREE.Group();
-  bellPivot.position.set(0, 3.8, -3.4);
+  bellPivot.position.set(-1.3, 3.8, -3.4);
   bellMesh.position.y = -1.4;
   bellPivot.add(bellMesh);
   shrine.add(bellPivot);
@@ -386,6 +425,129 @@ function renderer3d(canvas, scene, env) {
   sanctum.position.set(0, 2.0, -1.6);
   sanctum.scale.set(1.6, 2.4, 1);
   shrine.add(sanctum);
+
+  // ── The opening: the guru's padukas on a lotus, and the mirror ─────────
+  var altar = [], lotusY = PADUKA.y + 0.24;
+  altar.push(tinted(new THREE.BoxGeometry(0.62, 0.24, 0.52).translate(PADUKA.x, PADUKA.y + 0.12, PADUKA.z), '#5a3418'));
+  [[10, 0.2, 0.4, '#f0a0b4'], [8, 0.14, 0.6, '#f8cad6']].forEach(function (ring, k) {
+    for (var i = 0; i < ring[0]; i++) {
+      altar.push(tinted(new THREE.SphereGeometry(1, 10, 6).scale(0.06, 0.02, ring[1]).translate(0, 0, ring[1] * 0.9)
+        .rotateX(-ring[2]).rotateY((i + k * 0.5) / ring[0] * Math.PI * 2).translate(PADUKA.x, lotusY + 0.02, PADUKA.z), ring[3]));
+    }
+  });
+  altar.push(tinted(new THREE.CylinderGeometry(0.12, 0.1, 0.08, 16).translate(PADUKA.x, lotusY + 0.06, PADUKA.z), '#e8c040'));
+  // The padukas: two wooden soles with toe knobs, toes towards the devotee.
+  var sole = new THREE.Shape();
+  sole.moveTo(0, -0.13);
+  sole.bezierCurveTo(0.05, -0.13, 0.045, -0.04, 0.035, 0);
+  sole.bezierCurveTo(0.03, 0.05, 0.055, 0.08, 0.045, 0.12);
+  sole.bezierCurveTo(0.035, 0.145, -0.035, 0.145, -0.045, 0.12);
+  sole.bezierCurveTo(-0.055, 0.08, -0.03, 0.05, -0.035, 0);
+  sole.bezierCurveTo(-0.045, -0.04, -0.05, -0.13, 0, -0.13);
+  [-1, 1].forEach(function (sd) {
+    var x = PADUKA.x + sd * 0.075, y = lotusY + 0.1;
+    altar.push(tinted(new THREE.ExtrudeGeometry(sole, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.005, bevelSegments: 2 })
+      .scale(1.35, 1.35, 1).rotateX(-Math.PI / 2).rotateY(sd * 0.08).translate(x, y, PADUKA.z), '#8a4c24'));
+    altar.push(tinted(new THREE.CylinderGeometry(0.009, 0.009, 0.06, 6).translate(x, y + 0.06, PADUKA.z - 0.1), '#8a4c24'));
+    altar.push(tinted(new THREE.SphereGeometry(0.02, 8, 6).translate(x, y + 0.095, PADUKA.z - 0.1), '#d8a040'));
+  });
+  // The mirror's stand.
+  altar.push(tinted(new THREE.CylinderGeometry(0.16, 0.2, 0.05, 16).translate(MIRROR.x, MIRROR.y + 0.025, MIRROR.z), '#a87a30'));
+  altar.push(tinted(new THREE.CylinderGeometry(0.025, 0.03, 0.66, 8).translate(MIRROR.x, MIRROR.y + 0.33, MIRROR.z), '#a87a30'));
+  shrine.add(new THREE.Mesh(merge(altar), new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 30, specular: '#6a5030' })));
+  var altarLight = new THREE.PointLight('#ffb060', 1.2, 6, 1.6);
+  altarLight.position.set(0.1, 2.0, -4.6);
+  shrine.add(altarLight);
+
+  // The mirror: a dusty face that a sweeping arc polishes to silver.
+  var mirrorG = new THREE.Group();
+  mirrorG.position.set(MIRROR.x, MIRROR.y + 1.05, MIRROR.z);
+  shrine.add(mirrorG);
+  mirrorG.add(new THREE.Mesh(new THREE.TorusGeometry(MR + 0.025, 0.03, 10, 48),
+                             new THREE.MeshPhongMaterial({ color: '#c08a30', shininess: 70, specular: '#ffe0a0' })));
+  var mirrorU = { uClean: { value: 0 }, uTime: { value: 0 }, uGlow: { value: 0 },
+                  uSkyA: { value: new THREE.Color() }, uSkyB: { value: new THREE.Color() } };
+  mirrorG.add(new THREE.Mesh(new THREE.CircleGeometry(MR, 48), new THREE.ShaderMaterial({
+    uniforms: mirrorU,
+    vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform float uClean; uniform float uTime; uniform float uGlow; uniform vec3 uSkyA; uniform vec3 uSkyB; varying vec2 vP;\n' +
+      'float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n' +
+      'float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);\n' +
+      ' return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }\n' +
+      'void main(){ vec2 q = vP / ' + MR.toFixed(2) + ';\n' +
+      ' float g = n(q * 7.0) * 0.6 + n(q * 19.0) * 0.4;\n' +
+      ' float ang = fract(atan(q.x, q.y) / 6.28318);\n' +
+      ' float edge = uClean * 1.1 - 0.05 + (g - 0.5) * 0.08;\n' +
+      ' float clean = 1.0 - smoothstep(edge - 0.025, edge + 0.025, ang);\n' +
+      ' vec3 dusty = vec3(0.13, 0.1, 0.075) * (0.45 + 0.8 * g);\n' +
+      ' vec3 silver = mix(uSkyB, uSkyA, q.y * 0.5 + 0.5) * 0.6 + vec3(0.3, 0.32, 0.38);\n' +
+      ' silver += vec3(1.0, 0.6, 0.28) * exp(-dot(q - vec2(-0.35, -0.45), q - vec2(-0.35, -0.45)) * 5.0) * 0.45;\n' +
+      ' silver += vec3(1.0) * exp(-pow((q.x + q.y) * 3.0 - 0.7 + sin(uTime * 0.4) * 0.3, 2.0)) * 0.16;\n' +
+      ' silver = mix(silver, vec3(0.05, 0.08, 0.16) + vec3(0.25, 0.4, 0.8) * (1.0 - length(q)) * 0.5, uGlow * 0.75);\n' +
+      ' float front = smoothstep(0.035, 0.0, abs(ang - edge)) * smoothstep(0.0, 0.04, uClean) * (1.0 - smoothstep(0.92, 1.0, uClean));\n' +
+      ' gl_FragColor = vec4(mix(dusty, silver, clean) + vec3(1.0, 0.75, 0.35) * front * 0.9, 1.0);\n #include <colorspace_fragment>\n }'
+  })));
+  shrine.updateMatrixWorld(true);
+  mirrorG.lookAt(SHOTS.altar.pos);
+  mirrorG.updateMatrixWorld(true);
+
+  // Gold dust from the padukas to the mirror: each grain settles on the
+  // glass and flares away when the polishing arc passes over it.
+  var ND = small ? 280 : 560, dustSrc = shrine.localToWorld(new THREE.Vector3(PADUKA.x, lotusY + 0.16, PADUKA.z));
+  var dustPos = new Float32Array(ND * 3), dustCol = new Float32Array(ND * 3), dustInfo = [], mirrorN = new THREE.Vector3(0, 0, 1).transformDirection(mirrorG.matrixWorld);
+  for (var di = 0; di < ND; di++) {
+    var ra = Math.sqrt(r()) * MR * 0.95, aa = r() * Math.PI * 2;
+    dustInfo.push({ seed: r(), ang: aa / (Math.PI * 2), to: mirrorG.localToWorld(new THREE.Vector3(Math.sin(aa) * ra, Math.cos(aa) * ra, 0.012)),
+                    jit: new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5), ph: r() * 6.28 });
+  }
+  var dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+  dustGeo.setAttribute('color', new THREE.BufferAttribute(dustCol, 3));
+  var dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ size: 0.03, map: softSprite('rgba(255,230,160,1)', 'rgba(255,180,60,0)'), vertexColors: true,
+                                                                  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  dust.frustumCulled = false;
+  world.add(dust);
+  var dustP0 = new THREE.Vector3(), dustP1 = new THREE.Vector3(), dustGold = new THREE.Color('#ffc860');
+  function updateDust(amount, polish, time) {
+    for (var i = 0; i < ND; i++) {
+      var d = dustInfo[i], k = clamp((amount - d.seed * 0.55) / 0.45, 0, 1), e = k * k * (3 - 2 * k), q = i * 3;
+      var wiped = clamp((polish * 1.1 - 0.05 - d.ang) / 0.07, 0, 1), a = smooth(0, 0.08, k) * (1 - wiped);
+      dustP0.copy(dustSrc).addScaledVector(d.jit, 0.12);
+      dustP1.copy(dustSrc).lerp(d.to, 0.5).addScaledVector(d.jit, 0.5);
+      dustP1.y += 0.55;
+      // A quadratic arc up from the lotus and down onto the glass.
+      var x = (1 - e) * (1 - e), y = 2 * (1 - e) * e, z = e * e;
+      dustPos[q] = dustP0.x * x + dustP1.x * y + d.to.x * z + Math.sin(time * 2 + d.ph) * 0.02 * (1 - e) + mirrorN.x * wiped * 0.25;
+      dustPos[q + 1] = dustP0.y * x + dustP1.y * y + d.to.y * z + Math.cos(time * 1.7 + d.ph) * 0.02 * (1 - e) + wiped * 0.15;
+      dustPos[q + 2] = dustP0.z * x + dustP1.z * y + d.to.z * z + mirrorN.z * wiped * 0.25;
+      var b = a * (1.4 + wiped * 2.5) * (0.75 + 0.25 * Math.sin(time * 6 + d.ph));
+      dustCol[q] = dustGold.r * b; dustCol[q + 1] = dustGold.g * b; dustCol[q + 2] = dustGold.b * b;
+    }
+    dustGeo.attributes.position.needsUpdate = true;
+    dustGeo.attributes.color.needsUpdate = true;
+    dust.visible = amount > 0.001 && polish < 0.999;
+  }
+
+  // In the polished mirror: Ram, bow in hand, as a vision clipped to the glass.
+  var ramFig = lightFigure(ram(), { rng: r, count: small ? 2000 : 3600, size: 0.0075, whirl: 1.4 });
+  ramFig.group.scale.set(0.245, 0.245, 0.035);
+  ramFig.group.position.set(0, -0.3, 0.02);
+  mirrorG.add(ramFig.group);
+  mirrorG.updateMatrixWorld(true);
+  ramFig.uniforms.uClip.value.set(0, 0, 0, MR * 0.97);
+  mirrorG.localToWorld(tmpV3.set(0, 0, 0));
+  ramFig.uniforms.uClip.value.x = tmpV3.x; ramFig.uniforms.uClip.value.y = tmpV3.y; ramFig.uniforms.uClip.value.z = tmpV3.z;
+  // The four fruits (dharma, artha, kama, moksha) rising from it.
+  var fruitTex = softSprite('rgba(255,255,255,1)', 'rgba(255,255,255,0)');
+  var fruits = [[-0.5, 0.48, '#ffe08a'], [-0.18, 0.62, '#ffb347'], [0.18, 0.62, '#ff9a8a'], [0.5, 0.48, '#bfe0ff']].map(function (fr) {
+    var m = new THREE.Mesh(new THREE.SphereGeometry(0.038, 14, 10), new THREE.MeshBasicMaterial({ color: fr[2], transparent: true, opacity: 0 }));
+    var g = new THREE.Sprite(new THREE.SpriteMaterial({ map: fruitTex, color: fr[2], transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+    g.scale.setScalar(0.32);
+    m.add(g);
+    m.userData = { x: fr[0], y: fr[1], glow: g };
+    mirrorG.add(m);
+    return m;
+  });
 
   var poleH = 11.5;
   var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, poleH, 6).translate(0, poleH / 2, 0), new THREE.MeshLambertMaterial({ color: '#6a5030' }));
@@ -412,6 +574,66 @@ function renderer3d(canvas, scene, env) {
   flag.position.set(FLAG.x + 0.08, FLAG.y + poleH - 1.5, FLAG.z);
   world.add(flag);
   world.add(new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6).translate(FLAG.x, FLAG.y + poleH + 0.1, FLAG.z), new THREE.MeshLambertMaterial({ color: '#d8a030' })));
+
+  // ── Hanuman, gathered out of the wind at the cliff edge ─────────────────
+  var hanu = lightFigure(hanuman(), { rng: r, count: small ? 4500 : 9000, size: 0.03, whirl: 2.6, halo: flameTex, haloColor: '#ff9a40' });
+  hanu.group.position.copy(HANU);
+  hanu.group.scale.setScalar(HANU_SCALE);
+  hanu.group.rotation.y = Math.atan2(SHOTS.cliff.pos.x - HANU.x, SHOTS.cliff.pos.z - HANU.z);
+  world.add(hanu.group);
+  hanu.group.traverse(function (o) { o.renderOrder = 11; });   // shines through the haze of sorrow
+  var hanuLight = new THREE.PointLight('#ffa040', 0, 30, 1.4);
+  hanuLight.position.copy(HANU).y += 2.6;
+  world.add(hanuLight);
+  var HANU_CHEST = HANU.clone().add(new THREE.Vector3(0, 1.45 * HANU_SCALE, 0));
+  // Strength, wisdom and knowledge: three lights that come to the viewer.
+  var gifts = ['#ff7a3a', '#ffd35a', '#eaf2ff'].map(function (c) {
+    var g = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+    g.renderOrder = 11;
+    world.add(g);
+    return g;
+  });
+  // Grey motes of sorrow round the viewer, blown off as sparks.
+  var NS = small ? 120 : 240, sorrowPos = new Float32Array(NS * 3), sorrowBase = [], sorrowG = new THREE.Group();
+  for (var si = 0; si < NS; si++) sorrowBase.push({ x: (r() - 0.5) * 9, y: (r() - 0.5) * 5, z: -1.5 - r() * 7, s: r(), ph: r() * 6.28 });
+  var sorrowGeo = new THREE.BufferGeometry();
+  sorrowGeo.setAttribute('position', new THREE.BufferAttribute(sorrowPos, 3));
+  var sorrowMat = new THREE.PointsMaterial({ size: 0.09, map: fruitTex, color: '#9890b0', transparent: true, depthWrite: false,
+                                             blending: THREE.AdditiveBlending, opacity: 0 });
+  var sorrow = new THREE.Points(sorrowGeo, sorrowMat);
+  sorrow.frustumCulled = false;
+  sorrow.renderOrder = 11;
+  sorrowG.add(sorrow);
+  world.add(sorrowG);
+  // A pall of smoke over the whole view that clears outward from Hanuman.
+  var hazeU = { uAmt: { value: 0 }, uClear: { value: 0 }, uTime: { value: 0 }, uSrc: { value: new THREE.Vector2() }, uAspect: { value: 1 } };
+  var haze = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms: hazeU, transparent: true, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader:
+      'uniform float uAmt, uClear, uTime, uAspect; uniform vec2 uSrc; varying vec2 vP;\n' +
+      'float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n' +
+      'float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);\n' +
+      '  return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }\n' +
+      'float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int k = 0; k < 4; k++) { s += a * n(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }\n' +
+      'void main() {\n' +
+      '  vec2 q = vec2(vP.x * uAspect, vP.y);\n' +
+      '  float sm = fbm(q * 1.6 + vec2(uTime * 0.05, -uTime * 0.03));\n' +
+      '  sm = fbm(q * 1.3 + sm * 1.8 - vec2(uTime * 0.04, 0.0));\n' +
+      '  float d = length((vP - uSrc) * vec2(uAspect, 1.0)) + (sm - 0.5) * 0.5;\n' +
+      '  float rad = uClear * uClear * 3.6;\n' +
+      '  float keep = smoothstep(rad - 0.05, rad + 0.35, d);\n' +
+      '  float edge = smoothstep(rad - 0.25, rad, d) * (1.0 - smoothstep(rad, rad + 0.18, d)) * step(0.001, uClear);\n' +
+      '  float a = uAmt * keep * (0.42 + 0.4 * sm);\n' +
+      '  vec3 c = mix(vec3(0.05, 0.045, 0.07), vec3(0.16, 0.15, 0.2), sm);\n' +
+      '  c += vec3(1.0, 0.62, 0.22) * edge * 0.9 * uAmt;\n' +
+      '  gl_FragColor = vec4(c, max(a, edge * 0.55 * uAmt));\n' +
+      '}'
+  }));
+  haze.frustumCulled = false;
+  haze.renderOrder = 10;
+  haze.visible = false;
+  world.add(haze);
 
   // ── Lanka, its fire and embers ─────────────────────────────────────────
   var lankaMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#000000' });
@@ -547,7 +769,7 @@ function renderer3d(canvas, scene, env) {
   }
 
   var look = new THREE.Vector3(), tan = new THREE.Vector3(), fwd = new THREE.Vector3(), lankaLook = new THREE.Vector3(LANKA.x, 70, LANKA.z);
-  var dim = new THREE.Color();
+  var dim = new THREE.Color(), tmpCol = new THREE.Color(), shotPos = new THREE.Vector3(), shotLook = new THREE.Vector3(), tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
 
   function frame(f) {
     var u = f.u, time = f.time, dt = f.dt;
@@ -565,7 +787,21 @@ function renderer3d(canvas, scene, env) {
     PATH.getTangentAt(t, tan);
     look.set(tan.x, tan.y * 0.5 - 0.08, tan.z).normalize();
     fwd.copy(lankaLook).sub(camera.position).normalize();
-    look.lerp(fwd, gaze).normalize().add(camera.position);
+    look.lerp(fwd, gaze).normalize();
+    // Set pieces take the camera off the path; their weights blend.
+    var wA = clamp(tr.shotAltar(u), 0, 1), wC = clamp(tr.shotCliff(u), 0, 1), W = Math.min(1, wA + wC);
+    if (W > 0.001) {
+      var tall = camera.aspect < 1;
+      shotPos.copy(tall && SHOTS.altar.tallPos || SHOTS.altar.pos).multiplyScalar(wA)
+        .addScaledVector(tall && SHOTS.cliff.tallPos || SHOTS.cliff.pos, wC).divideScalar(wA + wC);
+      shotLook.copy(tall ? SHOTS.altar.tall : SHOTS.altar.look).multiplyScalar(wA)
+        .addScaledVector(tall ? SHOTS.cliff.tall : SHOTS.cliff.look, wC).divideScalar(wA + wC);
+      var ew = W * W * (3 - 2 * W);
+      camera.position.lerp(shotPos, ew);
+      fwd.copy(shotLook).sub(camera.position).normalize();
+      look.lerp(fwd, ew).normalize();
+    }
+    look.add(camera.position);
     camera.lookAt(look);
     var yaw = tr.yaw(u), pitch = tr.pitch(u);
     if (camera.aspect < 1) pitch += 0.06;
@@ -688,6 +924,70 @@ function renderer3d(canvas, scene, env) {
       });
     }
 
+    // ── The opening dohas ────────────────────────────────────────────────
+    var polish = clamp(tr.polish(u), 0, 1), vision = clamp(tr.vision(u), 0, 1);
+    updateDust(clamp(tr.dust(u), 0, 1), polish, time);
+    mirrorU.uClean.value = polish;
+    mirrorU.uTime.value = time;
+    mirrorU.uGlow.value = vision;
+    mirrorU.uSkyA.value.copy(skyU.uTop.value);
+    mirrorU.uSkyB.value.copy(hor);
+    ramFig.set(vision, 1);
+    ramFig.update(time, camera, H);
+    var fr = clamp(tr.fruits(u), 0, 1);
+    fruits.forEach(function (m, k) {
+      var a = smooth(k * 0.16, k * 0.16 + 0.45, fr), d = m.userData;
+      m.visible = a > 0.001;
+      m.position.set(d.x * a, d.y * a + Math.sin(a * Math.PI) * 0.08 + Math.sin(time * 1.4 + k) * 0.012 * a, 0.03 + 0.1 * a);
+      m.material.opacity = a;
+      d.glow.material.opacity = a * (0.7 + 0.3 * Math.sin(time * 3 + k * 2));
+    });
+
+    var hf = clamp(tr.hanu(u), 0, 1);
+    hanu.set(hf, u > HANU_GONE ? smooth(0, 0.8, hf) : 1);   // gathers as a whirl, leaves as a fading breath
+    hanu.update(time, camera, H);
+    hanuLight.intensity = 60 * smooth(0.3, 1, hf) * flick;
+    var gf = clamp(tr.gifts(u), 0, 1);
+    tmpV.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    tmpV2.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    gifts.forEach(function (g, k) {
+      var p = clamp((gf - k * 0.2) / 0.6, 0, 1), e = p * p * (3 - 2 * p);
+      g.visible = p > 0.001 && p < 0.999;
+      if (!g.visible) return;
+      shotPos.copy(camera.position).addScaledVector(tmpV, 1.8).addScaledVector(tmpV2, (k - 1) * 0.55);
+      shotPos.y -= 0.35;
+      g.position.copy(HANU_CHEST).lerp(shotPos, e);
+      g.position.y += Math.sin(Math.PI * e) * 1.6;
+      g.scale.setScalar(lerp(1.1, 0.5, e));
+      g.material.opacity = Math.sin(Math.PI * Math.min(1, p * 1.15)) * 0.95;
+    });
+    var sw = clamp(tr.sorrow(u), 0, 1), cl = clamp(tr.clear(u), 0, 1);
+    sorrowG.visible = sw > 0.001 && cl < 0.999;
+    if (sorrowG.visible) {
+      sorrowG.position.copy(camera.position);
+      sorrowG.quaternion.copy(camera.quaternion);
+      var blow = cl * cl;
+      for (var si = 0; si < NS; si++) {
+        var sb = sorrowBase[si], q = si * 3;
+        sorrowPos[q] = sb.x + Math.sin(time * 0.3 + sb.ph) * 0.3 + blow * (7 + sb.s * 9);
+        sorrowPos[q + 1] = sb.y + Math.sin(time * 0.4 + sb.ph * 2) * 0.2 - 0.25 * (1 - sw) + blow * (2 + sb.s * 3);
+        sorrowPos[q + 2] = sb.z;
+      }
+      sorrowGeo.attributes.position.needsUpdate = true;
+      sorrowMat.color.set('#9890b0').lerp(tmpCol.set('#ffc060'), smooth(0.05, 0.4, cl));
+      sorrowMat.opacity = sw * (1 - smooth(0.55, 1, cl));
+      sorrowMat.size = 0.09 * (1 - cl * 0.5);
+    }
+    haze.visible = sw > 0.001 && cl < 0.999;
+    if (haze.visible) {
+      tmpV.copy(HANU_CHEST).project(camera);
+      hazeU.uSrc.value.set(tmpV.x, tmpV.y);
+      hazeU.uAmt.value = sw * 0.85;
+      hazeU.uClear.value = cl;
+      hazeU.uTime.value = time;
+      hazeU.uAspect.value = camera.aspect;
+    }
+
     // ── Motes and petals ─────────────────────────────────────────────────
     var slow = env.reduceMotion;
     motes.update({ dt: dt, time: time, wind: wind * 0.4, snow: moteAmt }, camera.position, slow);
@@ -717,7 +1017,8 @@ var CHALISA = {
   renderer: renderer3d,
   scrim: 0.6,
   accent: '#ff8a2a',
-  align: ['left', 'right'],
+  // The opening swaps sides so the padukas, mirror and Hanuman stay clear.
+  align: Array.apply(null, Array(43)).map(function (_, i) { return i < 2 ? ['right', 'left'][i] : ['left', 'right'][i % 2]; }),
   // Only the dohas and the start of the chaupais are labelled; each chaupai
   // carries its own number (॥१॥) at the end of its second line.
   numeral: function (n) { return n <= 2 || n >= 43 ? 'दोहा' : n === 3 ? 'चौपाई' : ''; },
