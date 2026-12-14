@@ -18,7 +18,10 @@
  *          the sky, lightning, gold, the banner and thread, Shiva and
  *          Kesari, lamps over land and sea, the path to Lanka, and Ram,
  *          Lakshman and Sita in his heart (./chalisa-portrait.js).
- * 9-10     लंक जरावा: Lanka catches fire on the horizon.
+ * 9-10     to Lanka and back: Sita in the Ashoka grove and Hanuman before
+ *          her, tiny; he grows huge, his tail ablaze, and sets the city on
+ *          fire; the asuras burst into embers under his mace; at home on the
+ *          cliff he kneels before Ram with Sita's jewel (./chalisa-lanka.js).
  * 11       लाय सजीवन: a mountain of glowing herbs sails across the sky.
  * 18       लील्यो ताहि मधुर फल जानू: a red sun lifts out of the sea and is
  *          swallowed, a dark disc closing over it; the sky dims.
@@ -41,6 +44,7 @@ import { THREE, isSmall, makeRenderer, fitCamera, tinted, merge, softSprite, sta
          broadleafGeometry, scatter, particleField, oceanMaterial, oceanMesh, disposeAll } from '../kit.js';
 import { lightFigure, hanuman, hanumanBody, hanumanArm, ram, sharedUniforms, surfaceArea } from '../figures.js';
 import * as portrait from './chalisa-portrait.js';
+import * as lanka from './chalisa-lanka.js';
 
 var PI = window.PoemImmersive;
 var clamp = PI.util.clamp, smooth = PI.util.smooth, lerp = PI.util.lerp, rng = PI.util.rng;
@@ -111,7 +115,8 @@ function aim(P, Q, nx, ny, tall) {
   }
   return L;
 }
-Object.assign(SHOTS, portrait.shots({ HANU: HANU, FACE: HANU_FACE, LANKA: LANKA, height: height, aim: aim }));
+Object.assign(SHOTS, portrait.shots({ HANU: HANU, FACE: HANU_FACE, LANKA: LANKA, height: height, aim: aim }),
+              lanka.shots({ HANU: HANU, FACE: HANU_FACE, LANKA: LANKA, height: height, aim: aim }));
 var SHOT_NAMES = Object.keys(SHOTS);
 
 // The flight: from behind the shrine, off the cliff, out to Lanka, round
@@ -169,7 +174,7 @@ function tracks(T) {
     wind: [[0, 0.12], [E(0), 0.12], [S(1) + 0.5, 0.85], [E(9), 0.55], [E(20), 0.8], [E(26), 0.5], [END, 0.45]],
     motes: [[0, 0], [S(0) + 0.6, 0.15], [E(1), 0.4], [S(3), 1], [E(9), 0.9], [E(10), 0.15], [E(37), 0.2], [S(41), 0.8], [END, 0.6]],
     dawn: [[0, 0], [E(1), 0], [E(9), 0.2], [E(17), 0.38], [S(19) + 0.3, 0.46], [E(19), 0.5], [E(23), 0.6], [E(31), 0.8], [E(41), 0.97], [END, 1]],
-    fire: [[0, 0], [S(10) + 0.2, 0], [S(10) + 0.9, 1], [E(11), 0.9], [E(13), 0.3], [E(18), 0], [END, 0]],
+    fire: [[0, 0], [S(10) + 1.0, 0], [S(10) + 1.55, 1], [E(11), 0.9], [E(13), 0.3], [E(18), 0], [END, 0]],
     herb: [[0, 0], [S(12), 0], [E(12) + 0.4, 1], [END, 1]],
     sun: [[0, 0], [S(19), 0], [S(19) + 0.7, 0.36], [E(19), 0.38], [E(23), 0.45], [E(31), 0.65], [END, 1]],
     eclipse: [[0, 0], [S(19) + 0.75, 0], [E(19) - 0.15, 1], [S(20) + 0.1, 1], [S(20) + 0.5, 0], [END, 0]],
@@ -191,7 +196,7 @@ function tracks(T) {
     gifts: [[0, 0], [S(1) + 0.95, 0], [S(1) + 1.45, 1], [END, 1]],      // strength, wisdom, knowledge
     clear: [[0, 0], [S(1) + 1.2, 0], [E(1) - 0.05, 1], [END, 1]]        // sorrows blown away
   };
-  Object.assign(o, portrait.tracks(S, E, END));
+  Object.assign(o, portrait.tracks(S, E, END), lanka.tracks(S, E, END));
   o.cam = o.cam.map(function (k) { return [k[0], knot(k[1])]; });
   var out = {};
   Object.keys(o).forEach(function (k) { out[k] = track(o[k]); });
@@ -234,6 +239,53 @@ function roar(ac, out) {
   o.stop(t + dur);
 }
 
+// A blow of the mace: a falling thump under a short crack.
+function thud(ac, out) {
+  var t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(120, t);
+  o.frequency.exponentialRampToValueAtTime(36, t + 0.4);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.7, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+  o.connect(g);
+  g.connect(out);
+  o.start(t);
+  o.stop(t + 0.6);
+  var n = Math.floor(ac.sampleRate * 0.18), buf = ac.createBuffer(1, n, ac.sampleRate), ch = buf.getChannelData(0);
+  for (var i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / ac.sampleRate * 40);
+  var src = ac.createBufferSource(), bp = ac.createBiquadFilter(), ng = ac.createGain();
+  src.buffer = buf;
+  bp.type = 'bandpass';
+  bp.frequency.value = 900;
+  ng.gain.value = 0.35;
+  src.connect(bp);
+  bp.connect(ng);
+  ng.connect(out);
+  src.start(t);
+}
+// Fire catching across a city: a rushing swell with crackles in it.
+function blaze(ac, out) {
+  var t = ac.currentTime, dur = 3.4, n = Math.floor(ac.sampleRate * dur);
+  var buf = ac.createBuffer(1, n, ac.sampleRate), ch = buf.getChannelData(0), last = 0;
+  for (var i = 0; i < n; i++) {
+    last = last * 0.9 + (Math.random() * 2 - 1) * 0.1;
+    ch[i] = last * 3 + (Math.random() < 0.0012 ? (Math.random() * 2 - 1) * 0.9 : 0);
+  }
+  var src = ac.createBufferSource(), lp = ac.createBiquadFilter(), g = ac.createGain();
+  src.buffer = buf;
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(300, t);
+  lp.frequency.exponentialRampToValueAtTime(2200, t + 1.2);
+  lp.frequency.exponentialRampToValueAtTime(500, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.5, t + 0.9);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(lp);
+  lp.connect(g);
+  g.connect(out);
+  src.start(t);
+}
 // Thunder for the thunderbolt body: a crack, then a low roll.
 function thunder(ac, out) {
   var t = ac.currentTime, dur = 2.6, n = Math.floor(ac.sampleRate * dur);
@@ -704,7 +756,8 @@ function renderer3d(canvas, scene, env) {
 
   // ── Lanka, its fire and embers ─────────────────────────────────────────
   var lankaMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#000000' });
-  world.add(new THREE.Mesh(lankaGeometry(r), lankaMat));
+  var lankaMesh = new THREE.Mesh(lankaGeometry(r), lankaMat);
+  world.add(lankaMesh);
   var fireGlow = [];
   for (var i = 0; i < 14; i++) {
     var gs = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, color: '#ff6a1a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
@@ -712,6 +765,7 @@ function renderer3d(canvas, scene, env) {
     gs.position.set(LANKA.x + Math.cos(ga) * gr, 40 + (1 - gr / 220) * 90 + r() * 40, LANKA.z + Math.sin(ga) * gr);
     gs.scale.setScalar(120 + r() * 140);
     world.add(gs);
+    gs.userData.th = 0.06 + ((i * 5) % 14) / 13 * 0.62;    // the order the fire catches them
     fireGlow.push(gs);
   }
   var fireLight = new THREE.PointLight('#ff6a1a', 0, 900, 1.2);
@@ -740,6 +794,11 @@ function renderer3d(canvas, scene, env) {
   }));
   embers.frustumCulled = false;
   world.add(embers);
+
+  // ── Chaupais 9-10: Lanka and back (chalisa-lanka.js) ─────────────────────
+  var lankaFrame = lanka.build({ world: world, r: r, small: small, density: HD, flameTex: flameTex, HANU: HANU, FACE: HANU_FACE,
+                                 LANKA: LANKA, height: height, lanka: lankaMesh, SHOTS: SHOTS,
+                                 fireSpots: fireGlow.map(function (g) { return { pos: g.position, th: g.userData.th }; }) });
 
   // ── The mountain of herbs ──────────────────────────────────────────────
   var mountain = new THREE.Group();
@@ -945,7 +1004,7 @@ function renderer3d(canvas, scene, env) {
     // Lit windows by night, fire, then the gold catching the morning.
     lankaMat.emissive.set('#ff5a10').multiplyScalar(fire * 0.55).add(tmp.set('#3a2408').multiplyScalar((1 - dawn) * 0.6))
       .add(tmp.set('#5a3a08').multiplyScalar(smooth(0.4, 0.9, dawn) * 0.5));
-    fireGlow.forEach(function (g, k) { g.material.opacity = fire * (0.35 + 0.15 * Math.sin(time * (2 + k * 0.3) + k)); });
+    fireGlow.forEach(function (g, k) { g.material.opacity = smooth(g.userData.th, g.userData.th + 0.22, fire) * (0.35 + 0.15 * Math.sin(time * (2 + k * 0.3) + k)); });
     fireLight.intensity = fire * 9000 * flick;
     emberU.uTime.value = env.reduceMotion ? time * 0.4 : time;
     emberU.uFire.value = fire;
@@ -1026,6 +1085,7 @@ function renderer3d(canvas, scene, env) {
     hanuHip.update(time, camera, H);
     hanuLight.intensity = 60 * smooth(0.3, 1, hf) * flick;
     portraitFrame(u, time, dt, tr, camera, H, hf, ha);
+    lankaFrame(u, time, dt, tr, camera, H);
     var gf = clamp(tr.gifts(u), 0, 1);
     tmpV.set(0, 0, -1).applyQuaternion(camera.quaternion);
     tmpV2.set(1, 0, 0).applyQuaternion(camera.quaternion);
@@ -1121,7 +1181,12 @@ var CHALISA = {
       { stanza: 2, at: 0.3, play: conch },
       { stanza: 4, at: 0.12, play: thunder },
       { stanza: 9, at: 0.55, play: ringBell(bell(587, 0.1)) },
-      { stanza: 10, at: 0.8, play: bell(440, 0.1) },
+      { stanza: 10, at: 0.42, play: bell(784, 0.06) },
+      { stanza: 10, at: 0.82, play: bell(1318, 0.05) },
+      { stanza: 10, at: 1.02, play: blaze },
+      { stanza: 11, at: 0.17, play: thud }, { stanza: 11, at: 0.27, play: thud }, { stanza: 11, at: 0.37, play: thud },
+      { stanza: 11, at: 0.47, play: thud }, { stanza: 11, at: 0.57, play: thud },
+      { stanza: 11, at: 1.28, play: ringBell(bell(523, 0.12)) },
       { stanza: 24, at: 0.35, play: roar },
       { stanza: 38, at: 0.3, play: ringBell(bells(523, 0.16, 3, 1.2)) },
       { stanza: 41, at: 0.5, play: ringBell(bell(392, 0.18)) },

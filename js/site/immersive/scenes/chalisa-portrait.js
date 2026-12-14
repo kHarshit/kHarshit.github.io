@@ -26,7 +26,8 @@
  * everything else here and drives it from its own tracks.
  */
 import { THREE, softSprite, merge } from '../kit.js';
-import { lightFigure, ram, anjani, kesari, sita, lakshman, shivaEmblem, hanumanBody, hanumanArm, hanumanAdorn,
+import { canvasTex, ringTex, starTex, raysTex, additive, facing, stage } from './chalisa-kit.js';
+import { ram, anjani, kesari, sita, lakshman, shivaEmblem, hanumanBody, hanumanArm, hanumanAdorn,
          BANNER_WAVE, JANEU, RAM_HAND, samplePoints } from '../figures.js';
 
 var PI = window.PoemImmersive;
@@ -69,11 +70,11 @@ export function tracks(S, E, END) {
   function up(a0, a1) { return [[0, 0], [a0, 0], [a1, 1], [END, 1]]; }
   function bump(a0, a1, b0, b1) { return [[0, 0], [a0, 0], [a1, 1], [b0, 1], [b1, 0], [END, 0]]; }
   // The shots, each fading in as the one before fades out; the last hands
-  // back to the flight path.
+  // over to chalisa-lanka.js, which flies out from it to Lanka.
   var seq = [['sky3', S(3) - 0.15, S(3) + 0.4], ['mid4', S(4) - 0.2, S(4) + 0.35], ['face5', S(5) - 0.2, S(5) + 0.35],
              ['mid6', S(6) - 0.2, S(6) + 0.35], ['sky7', S(7) - 0.2, S(7) + 0.35], ['world7', S(7) + 0.85, S(7) + 1.25],
              ['face8', S(8) - 0.1, S(8) + 0.4], ['sea8', S(8) + 0.8, S(8) + 1.2], ['story9', S(9) - 0.1, S(9) + 0.4],
-             ['heart9', S(9) + 0.75, S(9) + 1.1], ['', S(10) - 0.05, S(10) + 0.7]];
+             ['heart9', S(9) + 0.75, S(9) + 1.1], ['', S(10) - 0.05, S(10) + 0.5]];
   var o = {};
   for (var i = 0; i < seq.length - 1; i++) o['shot_' + seq[i][0]] = bump(seq[i][1], seq[i][2], seq[i + 1][1], seq[i + 1][2]);
   var a = S(3);
@@ -112,50 +113,6 @@ export function tracks(S, E, END) {
 }
 
 // ── Textures drawn on a canvas ──────────────────────────────────────────
-function canvasTex(size, draw) {
-  var c = document.createElement('canvas');
-  c.width = c.height = size;
-  draw(c.getContext('2d'), size);
-  var t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-// A bright ring that thins at its edges.
-function ringTex() {
-  return canvasTex(128, function (x, s) {
-    var g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
-    g.addColorStop(0, 'rgba(255,220,150,0)'); g.addColorStop(0.72, 'rgba(255,220,150,0)');
-    g.addColorStop(0.86, 'rgba(255,236,190,1)'); g.addColorStop(1, 'rgba(255,200,120,0)');
-    x.fillStyle = g; x.fillRect(0, 0, s, s);
-  });
-}
-// A four-pointed glint.
-function starTex() {
-  return canvasTex(128, function (x) {
-    x.translate(64, 64);
-    var g = x.createRadialGradient(0, 0, 0, 0, 0, 26);
-    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,230,170,0)');
-    x.fillStyle = g; x.beginPath(); x.arc(0, 0, 26, 0, Math.PI * 2); x.fill();
-    for (var k = 0; k < 4; k++) {
-      x.rotate(Math.PI / 2);
-      var l = x.createLinearGradient(0, 0, 62, 0);
-      l.addColorStop(0, 'rgba(255,250,230,1)'); l.addColorStop(1, 'rgba(255,220,150,0)');
-      x.fillStyle = l; x.beginPath(); x.moveTo(0, -4); x.lineTo(62, 0); x.lineTo(0, 4); x.fill();
-    }
-  });
-}
-// Rays fanning out from a bright centre.
-function raysTex() {
-  return canvasTex(256, function (x) {
-    x.translate(128, 128);
-    for (var k = 0; k < 28; k++) {
-      x.rotate(Math.PI * 2 / 28);
-      var w = k % 2 ? 0.045 : 0.075, l = x.createLinearGradient(0, 0, 128, 0);
-      l.addColorStop(0, 'rgba(255,230,170,0.9)'); l.addColorStop(1, 'rgba(255,170,80,0)');
-      x.fillStyle = l; x.beginPath(); x.moveTo(0, 0); x.lineTo(128, -128 * w); x.lineTo(128, 128 * w); x.fill();
-    }
-  });
-}
 // A letter of the alphabet in gold, glowing.
 function glyphTex(ch) {
   var t = canvasTex(128, function () {});
@@ -230,48 +187,7 @@ export function build(B) {
   var world = B.world, rig = B.rig, r = B.r, small = B.small, HANU = B.HANU, SC = B.SCALE, SHOTS = B.SHOTS;
   var f = new THREE.Vector3(Math.sin(B.FACE), 0, Math.cos(B.FACE)), Lft = new THREE.Vector3(Math.cos(B.FACE), 0, -Math.sin(B.FACE));
   var CHEST = HANU.clone().addScaledVector(UP, 1.45 * SC), HEAD = HANU.clone().addScaledVector(UP, 1.9 * SC);
-  var dotTex = softSprite('rgba(255,255,255,1)', 'rgba(255,255,255,0)');
-  var figs = [];
-  function fig(parts, o, parent, order) {
-    var lf = lightFigure(parts, Object.assign({ rng: r }, o));
-    (parent || world).add(lf.group);
-    lf.group.traverse(function (m) { m.renderOrder = order || 11; });
-    lf.set(0);
-    figs.push(lf);
-    return lf;
-  }
-  function facing(obj, pos) { obj.rotation.y = Math.atan2(pos.x - obj.position.x, pos.z - obj.position.z); }
-  function additive(o) {
-    return Object.assign({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }, o);
-  }
-
-  // A comet: a bright head with a fading tail along a curve from a to b,
-  // the same size on screen near or far (size in pixels).
-  function comet(color, n, size) {
-    var pos = new Float32Array(n * 3), col = new Float32Array(n * 4), geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
-    var pts = new THREE.Points(geo, new THREE.PointsMaterial(additive({ size: size * Math.min(window.devicePixelRatio || 1, 2), sizeAttenuation: false,
-                                                                         map: dotTex, vertexColors: true })));
-    pts.frustumCulled = false;
-    pts.renderOrder = 12;
-    world.add(pts);
-    var c = new THREE.Color(color), q = new THREE.Vector3();
-    return function (a, ctl, b, t, alpha, tail) {
-      pts.visible = alpha > 0.001 && t > 0.001 && t < 1 + tail;
-      if (!pts.visible) return;
-      for (var k = 0; k < n; k++) {
-        // Eased out: it leaves the far end fast and slows as it nears, so it
-        // moves evenly on screen however deep the path runs.
-        var s = t - k / n * tail, ok = s >= 0 && s <= 1 ? 1 : 0, sc = 1 - Math.pow(1 - clamp(s, 0, 1), 3), w = 1 - k / n;
-        q.copy(a).multiplyScalar((1 - sc) * (1 - sc)).addScaledVector(ctl, 2 * sc * (1 - sc)).addScaledVector(b, sc * sc);
-        pos[k * 3] = q.x; pos[k * 3 + 1] = q.y; pos[k * 3 + 2] = q.z;
-        col[k * 4] = c.r * 1.5; col[k * 4 + 1] = c.g * 1.5; col[k * 4 + 2] = c.b * 1.5; col[k * 4 + 3] = ok * w * w * alpha;
-      }
-      geo.attributes.position.needsUpdate = true;
-      geo.attributes.color.needsUpdate = true;
-    };
-  }
+  var cast = stage(world, r), fig = cast.fig, comet = cast.comet, dotTex = cast.dotTex;
 
   // ── 2: Ram in the sky, the message; Anjani with her child; the wind ────
   var VISION = HANU.clone().addScaledVector(f, -60).addScaledVector(Lft, -16).addScaledVector(UP, 10);
@@ -662,6 +578,6 @@ export function build(B) {
     heartShared.uClip.value.set(winC.x, winC.y, winC.z, WIN_R * SC * winScale * Math.max(op, 0.001) * 0.94);
     trio.forEach(function (lf, i) { lf.set(smooth(0.3 + i * 0.08, 0.85 + i * 0.05, hw), halpha); });
 
-    figs.forEach(function (lf) { lf.update(time, camera, H); });
+    cast.update(time, camera, H);
   };
 }

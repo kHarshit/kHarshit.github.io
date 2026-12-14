@@ -10,7 +10,8 @@
  *   parts    geometries from the builders below, in one frame: feet at y = 0,
  *            facing +z (the figure's left hand is +x), about 2.3 units tall
  *   form     0 = scattered on a whirl of wind around it, 1 = gathered
- *   o.count or o.density (points per unit of surface), o.size (world units)
+ *   o.count or o.density (points per unit of surface), o.size (world units,
+ *            or local units with o.scaleSize, for a figure that grows)
  *   o.whirl  radius of the scattered whirl; o.center its centre (local)
  *   o.shared uniforms to share between figures (uTint, uGlint, uClip)
  *   o.bend   GLSL run on `vec3 p` (local) before projection, e.g. a flag's wave
@@ -67,16 +68,18 @@ function flat(list) { return list.reduce(function (o, x) { return o.concat(x); }
 // ── Figures ──────────────────────────────────────────────────────────────
 // The parts every standing figure shares: legs, waist cloth, torso, neck,
 // and (unless o.crown is false) the crown. o.wide broadens the chest; o.long
-// lets the cloth fall to the ankles.
+// lets the cloth fall to the ankles; o.legs / o.skirt false leave those off
+// for another pose.
 function standing(o) {
   var B = o.body, C = o.cloth, G = o.gold, w = o.wide || 1;
   return flat([
-    limb([0.13, 1.0, 0], [0.15, 0.55, 0.04], 0.1 * w, 0.075, B), limb([0.15, 0.55, 0.04], [0.17, 0.09, 0], 0.075, 0.05, B),
-    limb([-0.13, 1.0, 0], [-0.17, 0.55, 0.02], 0.1 * w, 0.075, B), limb([-0.17, 0.55, 0.02], [-0.19, 0.09, -0.02], 0.075, 0.05, B),
-    ball([0.18, 0.04, 0.06], 0.07, B, [0.8, 0.5, 1.5]), ball([-0.2, 0.04, 0.04], 0.07, B, [0.8, 0.5, 1.5]),
+    o.legs === false ? [] : flat([
+      limb([0.13, 1.0, 0], [0.15, 0.55, 0.04], 0.1 * w, 0.075, B), limb([0.15, 0.55, 0.04], [0.17, 0.09, 0], 0.075, 0.05, B),
+      limb([-0.13, 1.0, 0], [-0.17, 0.55, 0.02], 0.1 * w, 0.075, B), limb([-0.17, 0.55, 0.02], [-0.19, 0.09, -0.02], 0.075, 0.05, B),
+      [ball([0.18, 0.04, 0.06], 0.07, B, [0.8, 0.5, 1.5]), ball([-0.2, 0.04, 0.04], 0.07, B, [0.8, 0.5, 1.5])]]),
     // Waist cloth: a flared skirt to the knees (or the ankles), and a sash.
-    lathe(0, 0, o.long ? [[0.17, 1.1], [0.2, 0.95], [0.25, 0.5], [0.27, 0.15], [0.25, 0.12]]
-                       : [[0.18, 1.1], [0.21, 0.95], [0.27, 0.62], [0.25, 0.58]], C, [1.15, 0.85]),
+    o.skirt === false ? [] : [lathe(0, 0, o.long ? [[0.17, 1.1], [0.2, 0.95], [0.25, 0.5], [0.27, 0.15], [0.25, 0.12]]
+                                                 : [[0.18, 1.1], [0.21, 0.95], [0.27, 0.62], [0.25, 0.58]], C, [1.15, 0.85])],
     lathe(0, 0, [[0.2, 1.12], [0.21, 1.06], [0.2, 1.0]], G, [1.2 * w, 0.9]),
     // Torso: broad at the chest, narrow at the waist.
     lathe(0, 0.01, [[0.16, 1.08], [0.19, 1.25], [0.24 * w, 1.45], [0.25 * w, 1.58], [0.18, 1.68], [0.07, 1.72]], B, [1.25, 0.7]),
@@ -98,15 +101,36 @@ function arm(sh, el, hand, B, r) {
 // change one at a time: the mace on his right shoulder, the left hand on his
 // hip or raising a banner.
 export var HANUMAN = { body: '#ffb84a', cloth: '#ff6a1a', gold: '#ffe27a' };
-export function hanumanBody(c) {
+// His tail, from the base of his back round to its tip over his head.
+export var HANUMAN_TAIL = [[0, 1.0, -0.14], [0.06, 0.72, -0.42], [0.3, 0.82, -0.62], [0.5, 1.4, -0.52], [0.52, 2.0, -0.32],
+                           [0.38, 2.42, -0.14], [0.17, 2.42, -0.06], [0.14, 2.24, 0.0], [0.24, 2.18, 0.02]];
+export function hanumanBody(c, legs) {
   c = c || HANUMAN;
   var B = c.body;
-  return standing({ body: B, cloth: c.cloth, gold: c.gold, wide: 1.2 }).concat(flat([
+  return standing({ body: B, cloth: c.cloth, gold: c.gold, wide: 1.2, legs: legs }).concat(flat([
     ball([0, 1.86, 0.01], 0.13, B),
     ball([0, 1.81, 0.11], 0.075, B, [1.25, 0.8, 1]),                      // muzzle
     ball([0.135, 1.88, -0.01], 0.045, B, [0.6, 1, 1]), ball([-0.135, 1.88, -0.01], 0.045, B, [0.6, 1, 1]),
-    tube([[0, 1.0, -0.14], [0.06, 0.72, -0.42], [0.3, 0.82, -0.62], [0.5, 1.4, -0.52], [0.52, 2.0, -0.32],
-          [0.38, 2.42, -0.14], [0.17, 2.42, -0.06], [0.14, 2.24, 0.0], [0.24, 2.18, 0.02]], 0.05, 0.022, B)
+    tube(HANUMAN_TAIL, 0.05, 0.022, B)
+  ]));
+}
+// Hanuman kneeling on his right knee, both hands held out together to
+// offer something (it rests at KNEEL_HANDS).
+export var KNEEL_HANDS = [0, 1.2, 0.47];
+export function hanumanKneel(c) {
+  c = c || HANUMAN;
+  var B = c.body, DY = -0.42;
+  var upper = hanumanBody(c, false);
+  upper.forEach(function (g) { g.translate(0, DY, 0); });
+  return upper.concat(flat([
+    // Left leg: the knee up, the foot flat in front.
+    limb([0.13, 0.58, 0], [0.15, 0.6, 0.42], 0.12, 0.075, B), limb([0.15, 0.6, 0.42], [0.17, 0.09, 0.44], 0.075, 0.05, B),
+    [ball([0.18, 0.04, 0.52], 0.07, B, [0.8, 0.5, 1.5])],
+    // Right leg: the knee on the ground, the shin back along it.
+    limb([-0.13, 0.58, 0], [-0.17, 0.09, 0.16], 0.12, 0.075, B), limb([-0.17, 0.09, 0.16], [-0.19, 0.08, -0.3], 0.075, 0.05, B),
+    [ball([-0.19, 0.06, -0.38], 0.06, B, [0.8, 0.5, 1.4])],
+    arm([0.31, 1.2, 0], [0.34, 0.98, 0.22], [0.07, 1.13, 0.43], B),
+    arm([-0.31, 1.2, 0], [-0.34, 0.98, 0.22], [-0.07, 1.13, 0.43], B)
   ]));
 }
 export function hanumanArm(kind, c) {
@@ -127,6 +151,11 @@ export function hanumanArm(kind, c) {
       ball([0.54, 2.98, 0.16], 0.035, G),
       [tinted(triangle([0.56, 2.9, 0.16], [0.56, 2.32, 0.16], [1.45, 2.66, 0.16]), c.cloth)]
     ]));
+  }
+  if (kind === 'fold') {
+    // Both hands joined before his chest (both arms, so use it alone).
+    return arm([-0.31, 1.62, 0], [-0.38, 1.34, 0.14], [-0.03, 1.5, 0.27], B)
+      .concat(arm([0.31, 1.62, 0], [0.38, 1.34, 0.14], [0.03, 1.5, 0.27], B));
   }
   // Left arm (+x) akimbo, hand on the hip.
   return arm([0.31, 1.62, 0], [0.52, 1.32, -0.06], [0.25, 1.09, 0.05], B);
@@ -215,6 +244,51 @@ export function sita() {
     arm([0.22, 1.58, 0], [0.3, 1.32, 0.08], [0.02, 1.45, 0.24], B, 0.85)
   ]));
 }
+// Sita seated on a low stone (its top at y = 0.45), her hands in her lap
+// (cupped at SITA_LAP), the sari over her knees to her feet.
+export var SITA_LAP = [0, 0.7, 0.33];
+export function sitaSeated() {
+  var c = { body: '#ffc8a8', cloth: '#ff4a78', gold: '#ffe0a0' }, B = c.body, C = c.cloth;
+  var upper = standing({ body: B, cloth: C, gold: c.gold, wide: 0.82, long: true, crown: false, legs: false, skirt: false }).concat(flat([
+    ball([0, 1.86, 0.03], 0.11, B, [0.9, 1.1, 0.95]),
+    ball([0, 1.9, -0.09], 0.065, B),
+    tube([[0.2, 1.66, 0.02], [0.13, 1.5, 0.17], [-0.05, 1.32, 0.17], [-0.2, 1.12, 0.12]], 0.05, 0.04, C),
+    [tinted(new THREE.TorusGeometry(0.105, 0.01, 6, 24).rotateX(Math.PI / 2 - 0.25).translate(0, 1.93, 0.03), c.gold)]
+  ]));
+  upper.forEach(function (g) { g.translate(0, -0.5, 0); });
+  return upper.concat(flat([
+    [lathe(0, 0, [[0.21, 0.62], [0.25, 0.52], [0.26, 0.45], [0.2, 0.42]], C, [1.15, 0.9])],
+    limb([0.12, 0.5, 0.02], [0.13, 0.5, 0.42], 0.11, 0.09, C), limb([0.13, 0.5, 0.42], [0.14, 0.08, 0.46], 0.085, 0.07, C),
+    limb([-0.12, 0.5, 0.02], [-0.13, 0.5, 0.42], 0.11, 0.09, C), limb([-0.13, 0.5, 0.42], [-0.14, 0.08, 0.46], 0.085, 0.07, C),
+    [ball([0, 0.36, 0.43], 0.16, C, [1.3, 1.3, 0.4]),
+     ball([0.14, 0.04, 0.53], 0.06, B, [0.8, 0.5, 1.5]), ball([-0.14, 0.04, 0.53], 0.06, B, [0.8, 0.5, 1.5])],
+    arm([-0.22, 1.08, 0], [-0.28, 0.84, 0.13], [-0.05, 0.69, 0.32], B, 0.85),
+    arm([0.22, 1.08, 0], [0.28, 0.84, 0.13], [0.05, 0.69, 0.32], B, 0.85)
+  ]));
+}
+// An asura: hulking, horned and tusked, a club raised in his right hand.
+// Drawn dark, not as light: see the eyes at ASURA_EYES.
+export var ASURA_EYES = [[0.065, 1.95, 0.2], [-0.065, 1.95, 0.2]];
+export function asura() {
+  var B = '#140a0c', E = '#ff2a10';
+  return flat([
+    limb([0.17, 1.0, 0], [0.22, 0.52, 0.06], 0.15, 0.11, B), limb([0.22, 0.52, 0.06], [0.24, 0.08, 0], 0.11, 0.08, B),
+    limb([-0.17, 1.0, 0], [-0.22, 0.52, 0.06], 0.15, 0.11, B), limb([-0.22, 0.52, 0.06], [-0.24, 0.08, 0], 0.11, 0.08, B),
+    [ball([0.25, 0.05, 0.07], 0.09, B, [0.9, 0.5, 1.5]), ball([-0.25, 0.05, 0.07], 0.09, B, [0.9, 0.5, 1.5]),
+     lathe(0, 0, [[0.26, 1.12], [0.32, 0.86], [0.3, 0.8]], B, [1.15, 0.85]),
+     lathe(0, 0.02, [[0.24, 1.02], [0.3, 1.22], [0.4, 1.46], [0.42, 1.62], [0.27, 1.76], [0.1, 1.82]], B, [1.2, 0.8]),
+     ball([0, 1.92, 0.06], 0.16, B), ball([0, 1.83, 0.15], 0.1, B, [1.3, 0.8, 1])],
+    tube([[0.1, 2.0, 0.02], [0.21, 2.1, 0], [0.25, 2.28, -0.04], [0.18, 2.42, -0.06]], 0.045, 0.008, B),
+    tube([[-0.1, 2.0, 0.02], [-0.21, 2.1, 0], [-0.25, 2.28, -0.04], [-0.18, 2.42, -0.06]], 0.045, 0.008, B),
+    tube([[0.07, 1.8, 0.22], [0.09, 1.86, 0.28], [0.08, 1.94, 0.29]], 0.02, 0.006, '#3a2a24'),
+    tube([[-0.07, 1.8, 0.22], [-0.09, 1.86, 0.28], [-0.08, 1.94, 0.29]], 0.02, 0.006, '#3a2a24'),
+    ASURA_EYES.map(function (e) { return ball(e, 0.028, E); }),
+    arm([-0.42, 1.62, 0], [-0.62, 1.86, 0.05], [-0.56, 2.16, 0.1], B, 1.4),
+    limb([-0.56, 2.16, 0.1], [-0.36, 2.78, -0.12], 0.05, 0.12, B),
+    arm([0.42, 1.62, 0], [0.58, 1.42, 0.26], [0.52, 1.48, 0.52], B, 1.4)
+  ]);
+}
+
 // Kesari, Hanuman's father: a heavier, older vanara chief, a staff at his side.
 export function kesari() {
   var c = { body: '#e8964a', cloth: '#b8401a', gold: '#ffd070' }, B = c.body;
@@ -317,7 +391,7 @@ export function lightFigure(parts, o) {
   var bend = o.bend || '', cx = ctr[0].toFixed(3), cz = ctr[2].toFixed(3);
   var points = new THREE.Points(pg, new THREE.ShaderMaterial({
     uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true,
-    vertexShader: '#define SIZE ' + (o.size || 0.04).toFixed(4) + '\n' + HEAD + SHINE +
+    vertexShader: '#define SIZE ' + (o.size || 0.04).toFixed(4) + (o.scaleSize ? ' * length(modelMatrix[0].xyz)' : '') + '\n' + HEAD + SHINE +
       'uniform float uForm; uniform float uAlpha; uniform float uScale;\n' +
       'attribute vec3 aFrom; attribute float aSeed; varying vec3 vC; varying float vA;\n' +
       'void main(){\n' +
