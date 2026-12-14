@@ -119,14 +119,14 @@ export function tracks(S, E, END) {
   }
   var a = S(12), b = S(13), c = S(14), d = S(15), e = S(16), f = S(17), g = S(18), h = S(19), o = {};
   // The shots; the first takes over from chalisa-lanka.js's last, and the
-  // last hands back to the flight path.
+  // last hands over to chalisa-sun.js's first.
   var seq = [['herb12', a - 0.1, a + 0.3], ['revive12', a + 0.55, a + 0.85], ['hug12', a + 1.02, a + 1.3],
              ['praise13', b - 0.1, b + 0.3], ['bharat13', b + 0.62, b + 0.95],
              ['shesha14', c - 0.1, c + 0.3], ['hug14', c + 0.8, c + 1.1],
              ['gods15', d - 0.1, d + 0.3], ['heaven15', d + 0.72, d + 1.05],
              ['guard16', e - 0.1, e + 0.3], ['leaf16', e + 0.7, e + 1.0],
              ['meet17', f - 0.1, f + 0.3], ['crown17', f + 0.75, f + 1.05],
-             ['counsel18', g - 0.1, g + 0.3], ['lanka18', g + 0.85, g + 1.2], ['', h - 0.05, h + 0.45]];
+             ['counsel18', g - 0.1, g + 0.3], ['lanka18', g + 0.85, g + 1.2], ['', h - 0.1, h + 0.3]];
   for (var i = 0; i < seq.length - 1; i++) o['shot_' + seq[i][0]] = bump(seq[i][1], seq[i][2], seq[i + 1][1], seq[i + 1][2]);
   // 11: the herb, Lakshman revived, the embrace.
   o.lie = bump(a - 0.05, a + 0.3, a + 0.95, a + 1.1);
@@ -173,7 +173,7 @@ export function tracks(S, E, END) {
   o.counsel = bump(g + 0.35, g + 0.5, g + 0.7, g + 0.85);
   o.vibHeart = up(g + 0.5, g + 0.75);
   o.crownV = up(g + 0.62, g + 0.9);
-  o.lankaCrown = bump(g + 0.9, g + 1.1, h + 0.1, h + 0.5);
+  o.lankaCrown = bump(g + 0.9, g + 1.1, h - 0.15, h + 0.2);
   o.world = up(g + 1.0, g + 1.55);
   return o;
 }

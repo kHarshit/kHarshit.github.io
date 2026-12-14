@@ -26,10 +26,10 @@
  *          mountain and Lakshman revived; the embrace; Bharat; Shesha
  *          singing; the gods; the guardians and the pillar of light; Sugriva's
  *          throne; Vibhishan crowned and Lanka's crown (./chalisa-praise.js).
- * 18       लील्यो ताहि मधुर फल जानू: a red sun lifts out of the sea and is
- *          swallowed, a dark disc closing over it; the sky dims.
- * 19       जलधि लाँघि गये: the sun is let go, and we leap from the cliff
- *          out across the ocean towards Lanka.
+ * 18-20    the child Hanuman leaps for the rising sun and swallows it;
+ *          Ram's ring at his mouth, he leaps the ocean and we chase him; a
+ *          wall of crags softens before him and a path of light opens to
+ *          Lanka (./chalisa-sun.js).
  * 23       तीनों लोक हाँक तें काँपै: the roar, a ring of light racing over
  *          the water, the sea heaving, the camera shaking.
  * 24       भूत पिसाच निकट नहिं आवै: dark wisps gather and are flung away.
@@ -49,6 +49,7 @@ import { lightFigure, hanuman, hanumanBody, hanumanArm, ram, sharedUniforms, sur
 import * as portrait from './chalisa-portrait.js';
 import * as lanka from './chalisa-lanka.js';
 import * as praise from './chalisa-praise.js';
+import * as sun from './chalisa-sun.js';
 
 var PI = window.PoemImmersive;
 var clamp = PI.util.clamp, smooth = PI.util.smooth, lerp = PI.util.lerp, rng = PI.util.rng;
@@ -120,8 +121,8 @@ function aim(P, Q, nx, ny, tall) {
   return L;
 }
 (function () {
-  var C = { HANU: HANU, FACE: HANU_FACE, LANKA: LANKA, height: height, aim: aim };
-  Object.assign(SHOTS, portrait.shots(C), lanka.shots(C), praise.shots(C));
+  var C = { HANU: HANU, FACE: HANU_FACE, LANKA: LANKA, height: height, aim: aim, SUN_AZ: SUN_AZ };
+  Object.assign(SHOTS, portrait.shots(C), lanka.shots(C), praise.shots(C), sun.shots(C));
 })();
 var SHOT_NAMES = Object.keys(SHOTS);
 
@@ -172,17 +173,16 @@ function tracks(T) {
     // How much the view turns towards Lanka instead of along the path.
     gaze: [[0, 0], [E(2), 0], [S(4), 0.15], [S(10), 0.3], [S(10) + 0.6, 0.75], [E(11), 0.6], [S(12) + 0.4, 0.25], [E(18), 0.1], [E(19), 0.05],
            [E(20), 0.45], [E(23), 0.6], [E(26), 0.75], [E(28), 0.6], [E(31), 0.1], [END, 0]],
-    yaw: [[0, 0], [E(2), 0], [S(4), 0.05], [E(12), 0.05], [S(19), -0.3], [E(19), -0.28], [E(20), 0], [END, 0]],
-    pitch: [[0, 0], [E(2), 0], [S(4), -0.08], [E(12), 0], [S(19), 0.02], [E(19), 0.04],
-            [E(20), -0.06], [E(41), -0.04], [END, 0.02]],
+    yaw: [[0, 0], [E(2), 0], [S(4), 0.05], [E(12), 0.05], [S(20), 0], [END, 0]],
+    pitch: [[0, 0], [E(2), 0], [S(4), -0.08], [E(12), 0], [S(20) + 0.6, 0], [S(21), 0.03], [E(21), 0.03],
+            [E(22), -0.06], [E(41), -0.04], [END, 0.02]],
     calm: [[0, 1], [S(0) + 0.3, 1], [E(0) - 0.3, 0.04], [S(2), 0.08], [E(17), 0.25], [E(20), 0.55], [S(24) + 0.2, 0.6],
            [S(24) + 0.7, 2.2], [E(24), 1.1], [E(26), 0.7], [END, 0.35]],
     wind: [[0, 0.12], [E(0), 0.12], [S(1) + 0.5, 0.85], [E(9), 0.55], [E(20), 0.8], [E(26), 0.5], [END, 0.45]],
     motes: [[0, 0], [S(0) + 0.6, 0.15], [E(1), 0.4], [S(3), 1], [E(9), 0.9], [E(10), 0.15], [E(37), 0.2], [S(41), 0.8], [END, 0.6]],
     dawn: [[0, 0], [E(1), 0], [E(9), 0.2], [E(17), 0.38], [S(19) + 0.3, 0.46], [E(19), 0.5], [E(23), 0.6], [E(31), 0.8], [E(41), 0.97], [END, 1]],
     fire: [[0, 0], [S(10) + 1.0, 0], [S(10) + 1.55, 1], [E(11), 0.9], [E(13), 0.3], [E(18), 0], [END, 0]],
-    sun: [[0, 0], [S(19), 0], [S(19) + 0.7, 0.36], [E(19), 0.38], [E(23), 0.45], [E(31), 0.65], [END, 1]],
-    eclipse: [[0, 0], [S(19) + 0.75, 0], [E(19) - 0.15, 1], [S(20) + 0.1, 1], [S(20) + 0.5, 0], [END, 0]],
+    sun: [[0, 0], [S(19) - 0.1, 0], [S(19) + 0.45, 0.3], [E(19), 0.36], [E(23), 0.45], [E(31), 0.65], [END, 1]],
     roar: [[0, 0], [S(24) + 0.3, 0], [S(24) + 1.3, 1], [END, 1]],
     mist: [[0, 0], [S(25), 0], [S(25) + 0.55, 1], [S(25) + 0.9, 1], [E(25), 0], [END, 0]],
     flee: [[0, 0], [S(25) + 0.8, 0], [E(25), 1], [END, 1]],
@@ -203,7 +203,7 @@ function tracks(T) {
   };
   // The set pieces' own tracks; a name used twice would silently drive one
   // piece with the other's timing.
-  [portrait.tracks(S, E, END), lanka.tracks(S, E, END), praise.tracks(S, E, END)].forEach(function (part) {
+  [portrait.tracks(S, E, END), lanka.tracks(S, E, END), praise.tracks(S, E, END), sun.tracks(S, E, END)].forEach(function (part) {
     Object.keys(part).forEach(function (k) {
       if (k in o) console.warn('chalisa: track "' + k + '" is defined twice');
       o[k] = part[k];
@@ -317,6 +317,20 @@ function whoosh(ac, out) {
   bp.connect(g);
   g.connect(out);
   src.start(t);
+}
+// A swallow: a soft tone dropping away.
+function gulp(ac, out) {
+  var t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(330, t);
+  o.frequency.exponentialRampToValueAtTime(60, t + 0.4);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.5, t + 0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+  o.connect(g);
+  g.connect(out);
+  o.start(t);
+  o.stop(t + 0.55);
 }
 // Many voices: a low chord of slightly detuned tones swelling and fading.
 function hum(ac, out) {
@@ -855,6 +869,10 @@ function renderer3d(canvas, scene, env) {
   var praiseFrame = praise.build({ world: world, r: r, small: small, density: HD, flameTex: flameTex, HANU: HANU,
                                    LANKA: LANKA, height: height, SHOTS: SHOTS });
 
+  // ── Chaupais 18-20: the sun, the ring, the leap (chalisa-sun.js) ────────
+  var sunPart = sun.build({ world: world, r: r, small: small, density: HD, flameTex: flameTex, height: height, LANKA: LANKA,
+                            SUN_AZ: SUN_AZ, SHOTS: SHOTS, PATH: PATH, sky: sky, sunDisc: sunDisc, sunMat: sunMat });
+
   // ── The sea ────────────────────────────────────────────────────────────
   var waterMat = oceanMaterial({ color: '#0b1628', specular: '#ffd09a', shininess: 110, waves: SWELL });
   var water = oceanMesh(waterMat, 4200, small ? 280 : 460);
@@ -935,6 +953,7 @@ function renderer3d(canvas, scene, env) {
     var dawn = clamp(tr.dawn(u), 0, 1), fire = clamp(tr.fire(u), 0, 1), sunUp = clamp(tr.sun(u), 0, 1);
     var ecl = clamp(tr.eclipse(u), 0, 1), roarT = clamp(tr.roar(u), 0, 1), mist = clamp(tr.mist(u), 0, 1), flee = clamp(tr.flee(u), 0, 1);
     var lamps = clamp(tr.lamps(u), 0, 1), petalAmt = clamp(tr.petals(u), 0, 1), moteAmt = clamp(tr.motes(u), 0, 1);
+    sunPart.pre(u, tr, camera);     // moves the shots that follow the child and the leap
 
     // ── Camera: along the path, turned towards Lanka by `gaze` ───────────
     var t = clamp(cam, 0, 1);
@@ -1107,6 +1126,7 @@ function renderer3d(canvas, scene, env) {
     portraitFrame(u, time, dt, tr, camera, H, hf, ha);
     lankaFrame(u, time, dt, tr, camera, H);
     praiseFrame(u, time, dt, tr, camera, H);
+    sunPart.frame(u, time, dt, tr, camera, H);
     var gf = clamp(tr.gifts(u), 0, 1);
     tmpV.set(0, 0, -1).applyQuaternion(camera.quaternion);
     tmpV2.set(1, 0, 0).applyQuaternion(camera.quaternion);
@@ -1221,6 +1241,13 @@ var CHALISA = {
       { stanza: 18, at: 0.05, play: whoosh },
       { stanza: 18, at: 0.75, play: ringBell(bells(659, 0.1, 2, 0.5)) },
       { stanza: 18, at: 1.0, play: conch },
+      { stanza: 19, at: 0.5, play: whoosh },
+      { stanza: 19, at: 1.02, play: gulp },
+      { stanza: 19, at: 1.4, play: ringBell(bell(784, 0.08)) },
+      { stanza: 20, at: 0.35, play: bell(1318, 0.05) },
+      { stanza: 20, at: 0.52, play: whoosh },
+      { stanza: 21, at: 0.55, play: hum },
+      { stanza: 21, at: 0.95, play: ringBell(bells(523, 0.1, 2, 0.5)) },
       { stanza: 24, at: 0.35, play: roar },
       { stanza: 38, at: 0.3, play: ringBell(bells(523, 0.16, 3, 1.2)) },
       { stanza: 41, at: 0.5, play: ringBell(bell(392, 0.18)) },

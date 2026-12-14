@@ -1,8 +1,8 @@
 /*
  * Shared pieces for the set pieces of "Hanuman Chalisa" (chalisa-portrait.js,
- * chalisa-lanka.js, chalisa-praise.js): canvas textures, and a stage that
- * adds figures of light and comets to the world and keeps them in step with
- * the camera.
+ * chalisa-lanka.js, chalisa-praise.js, chalisa-sun.js): canvas textures, and
+ * a stage that adds figures of light and comets to the world and keeps them
+ * in step with the camera.
  */
 import { THREE, softSprite } from '../kit.js';
 import { lightFigure } from '../figures.js';

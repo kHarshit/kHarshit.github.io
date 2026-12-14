@@ -269,6 +269,68 @@ export function hanumanFly() {
     arm(ls, ls.clone().add(new THREE.Vector3(0.08, -0.05, 0.36)), ls.clone().add(new THREE.Vector3(0.04, 0.04, 0.74)), B)
   ]));
 }
+// Hanuman leaping: laid out almost flat along his flight, both arms
+// reaching ahead; his mouth (where Ram's ring is held) at LEAP_MOUTH, his
+// feet at LEAP_FEET.
+export var LEAP_MOUTH = [0, 0, 0], LEAP_FEET = [0, 0, 0];
+export function hanumanLeap() {
+  var B = HANUMAN.body, P = 1.25;
+  var m = new THREE.Matrix4().makeTranslation(0, 1, 0).multiply(new THREE.Matrix4().makeRotationX(P)).multiply(new THREE.Matrix4().makeTranslation(0, -1, 0));
+  var body = hanumanBody();
+  body.forEach(function (g) { g.applyMatrix4(m); });
+  var mouth = new THREE.Vector3(0, 1.8, 0.19).applyMatrix4(m);
+  LEAP_MOUTH[0] = mouth.x; LEAP_MOUTH[1] = mouth.y; LEAP_MOUTH[2] = mouth.z;
+  new THREE.Vector3(0, 0, 0).applyMatrix4(m).toArray(LEAP_FEET);
+  function reach(s) {
+    var sh = new THREE.Vector3(0.31 * s, 1.62, 0).applyMatrix4(m), ahead = new THREE.Vector3(0, Math.cos(P), Math.sin(P));
+    return arm(sh, sh.clone().addScaledVector(ahead, 0.36).add(new THREE.Vector3(0.08 * s, 0, 0)),
+               sh.clone().addScaledVector(ahead, 0.72).add(new THREE.Vector3(-0.05 * s, 0, 0)), B);
+  }
+  return body.concat(reach(1), reach(-1));
+}
+
+// Hanuman as a child: a round belly, a big head, short limbs, a tuft of
+// hair and his tail. 'reach': on his toes, his right hand up towards the
+// sun; 'fly': laid out along his flight, both hands reaching ahead. His
+// mouth is at BAL_MOUTH[pose].
+export var BAL = { body: '#ffc45a', cloth: '#ff7a2a', gold: '#ffe48a' };
+export var BAL_MOUTH = {};
+export function balHanuman(pose) {
+  var c = BAL, B = c.body, G = c.gold, fly = pose === 'fly';
+  var parts = flat([
+    limb([0.09, 0.36, 0], [0.1, 0.19, 0.03], 0.075, 0.06, B), limb([0.1, 0.19, 0.03], [0.11, 0.04, fly ? -0.04 : 0], 0.06, 0.045, B),
+    limb([-0.09, 0.36, 0], [-0.1, 0.19, 0.03], 0.075, 0.06, B), limb([-0.1, 0.19, 0.03], [-0.11, 0.04, fly ? -0.06 : -0.02], 0.06, 0.045, B),
+    [ball([0.11, 0.02, 0.04], 0.05, B, [0.8, 0.5, 1.4]), ball([-0.11, 0.02, 0.02], 0.05, B, [0.8, 0.5, 1.4])],
+    [lathe(0, 0, [[0.13, 0.43], [0.155, 0.37], [0.165, 0.31], [0.15, 0.29]], c.cloth, [1.1, 0.9])],
+    [lathe(0, 0.01, [[0.12, 0.34], [0.165, 0.42], [0.175, 0.5], [0.15, 0.58], [0.1, 0.64], [0.05, 0.665]], B, [1.1, 0.95])],
+    [lathe(0, 0.03, [[0.11, 0.6], [0.095, 0.62]], G, [1.1, 0.9])],
+    limb([0, 0.64, 0], [0, 0.68, 0.01], 0.05, 0.05, B),
+    [ball([0, 0.79, 0.01], 0.15, B),
+     ball([0, 0.745, 0.115], 0.072, B, [1.2, 0.85, 1]),
+     ball([0.15, 0.81, -0.01], 0.05, B, [0.6, 1, 1]), ball([-0.15, 0.81, -0.01], 0.05, B, [0.6, 1, 1]),
+     ball([0, 0.95, 0.03], 0.035, G, [1, 1.4, 1])],
+    tube([[0, 0.36, -0.1], [0.04, 0.24, -0.28], [0.18, 0.32, -0.44], [0.29, 0.56, -0.42], [0.28, 0.82, -0.28], [0.19, 0.92, -0.2], [0.15, 0.86, -0.15]],
+         0.035, 0.018, B)
+  ]);
+  var m = new THREE.Matrix4();
+  if (fly) m.makeTranslation(0, 0.36, 0).multiply(new THREE.Matrix4().makeRotationX(1.2)).multiply(new THREE.Matrix4().makeTranslation(0, -0.36, 0));
+  parts.forEach(function (g) { g.applyMatrix4(m); });
+  var mouth = new THREE.Vector3(0, 0.74, 0.19).applyMatrix4(m);
+  BAL_MOUTH[pose] = [mouth.x, mouth.y, mouth.z];
+  var rs = new THREE.Vector3(-0.15, 0.58, 0).applyMatrix4(m), ls = new THREE.Vector3(0.15, 0.58, 0).applyMatrix4(m);
+  if (fly) {
+    var ahead = new THREE.Vector3(0, Math.cos(1.2), Math.sin(1.2));
+    [[rs, -1], [ls, 1]].forEach(function (q) {
+      parts = parts.concat(arm(q[0], q[0].clone().addScaledVector(ahead, 0.16).add(new THREE.Vector3(0.04 * q[1], 0, 0)),
+                               q[0].clone().addScaledVector(ahead, 0.32).add(new THREE.Vector3(-0.04 * q[1], 0.02, 0)), B, 0.6));
+    });
+  } else {
+    // The right hand up and out towards the sun, the left down by his side.
+    parts = parts.concat(arm(rs, [-0.24, 0.76, 0.08], [-0.24, 0.98, 0.2], B, 0.6),
+                         arm(ls, [0.22, 0.45, 0.06], [0.2, 0.34, 0.12], B, 0.6));
+  }
+  return parts;
+}
 // Lakshman: Ram's form in gold, a quiver on his back, the bow in his hand.
 export function lakshman(c) {
   return ram(c || { body: '#ffcf7a', cloth: '#ff8a3a', gold: '#fff0b0' })
