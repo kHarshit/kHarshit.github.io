@@ -163,6 +163,11 @@ export function hanumanArm(kind, c) {
     return arm([-0.31, 1.62, 0], [-0.38, 1.34, 0.14], [-0.03, 1.5, 0.27], B)
       .concat(arm([0.31, 1.62, 0], [0.38, 1.34, 0.14], [0.03, 1.5, 0.27], B));
   }
+  if (kind === 'bless') {
+    // Right arm (-x) raised, the palm turned out in blessing (at HANU_BLESS).
+    return flat([ball([-0.31, 1.62, 0], 0.11, B), limb([-0.31, 1.62, 0], [-0.45, 1.32, 0.1], 0.085, 0.065, B),
+                 limb([-0.45, 1.32, 0.1], [-0.4, 1.6, 0.24], 0.065, 0.05, B), ball(HANU_BLESS, 0.06, B, [1, 1.3, 0.6])]);
+  }
   if (kind === 'join') {
     // Both arms held out to either side, palms open, joining two who stand
     // there (both arms; the hands at JOIN_HANDS).
@@ -172,6 +177,7 @@ export function hanumanArm(kind, c) {
   return arm([0.31, 1.62, 0], [0.52, 1.32, -0.06], [0.25, 1.09, 0.05], B);
 }
 export var JOIN_HANDS = [[-0.8, 1.4, 0.22], [0.8, 1.4, 0.22]];
+export var HANU_BLESS = [-0.4, 1.66, 0.25];
 export var BANNER_WAVE = 'float bx = max(p.x - 0.56, 0.0); p.z += sin(bx * 7.0 - uTime * 5.0) * 0.09 * bx; p.y -= bx * bx * 0.05;';
 export function hanuman() { return hanumanBody().concat(hanumanArm('mace'), hanumanArm('hip')); }
 // Earrings (kundal) and curling hair under the crown.
@@ -221,6 +227,34 @@ export function ram(c) {
   ]));
 }
 export var RAM_HAND = [-0.32, 1.55, 0.21];
+// Ram the ascetic king: seated cross-legged, his hair knotted up like a
+// hermit's, his right hand raised in blessing, the bow upright in his left;
+// over him a king's parasol. Seated on y = 0; the head at RAM_SEATED_HEAD.
+export var RAM_SEATED_HEAD = [0, 1.17, 0.01];
+export function ramTapasvi() {
+  var c = RAM, B = c.body, C = c.cloth, G = c.gold, H = '#c89868', DY = -0.7;
+  var upper = standing({ body: B, cloth: C, gold: G, legs: false, skirt: false, crown: false }).concat(flat([
+    ball([0, 1.87, 0.01], 0.12, B, [0.92, 1.08, 0.95]),
+    // The knot of matted hair, bound with gold.
+    ball([0, 2.04, -0.02], 0.085, H, [1, 1.15, 1]), ball([0, 2.15, -0.02], 0.05, H),
+    lathe(0, -0.02, [[0.08, 1.98], [0.09, 2.01], [0.08, 2.04]], G),
+    // Right arm (-x): elbow down, hand up, palm out.
+    ball([-0.27, 1.6, 0], 0.09, B), limb([-0.27, 1.6, 0], [-0.36, 1.3, 0.08], 0.07, 0.055, B),
+    limb([-0.36, 1.3, 0.08], [-0.32, 1.5, 0.2], 0.055, 0.045, B), ball([-0.32, 1.55, 0.21], 0.05, B, [1, 1.3, 0.6]),
+    // Left arm (+x) out to the bow.
+    ball([0.27, 1.6, 0], 0.09, B), limb([0.27, 1.6, 0], [0.48, 1.4, 0.08], 0.07, 0.055, B),
+    limb([0.48, 1.4, 0.08], [0.68, 1.45, 0.22], 0.055, 0.045, B), ball([0.7, 1.45, 0.24], 0.05, B)
+  ]));
+  upper.forEach(function (g) { g.translate(0, DY, 0); });
+  return upper.concat(crossLegged(B, C), flat([
+    tube([[0.52, -0.1, 0.24], [0.68, 0.35, 0.24], [0.74, 0.75, 0.24], [0.68, 1.15, 0.24], [0.52, 1.6, 0.24]], 0.024, 0.024, G),
+    limb([0.52, -0.1, 0.24], [0.52, 1.6, 0.24], 0.006, 0.006, G),
+    // The parasol: a wide dome with a fringe and a finial.
+    [lathe(0, -0.05, [[0, 2.02], [0.32, 1.97], [0.55, 1.85], [0.64, 1.76], [0.62, 1.74]], G),
+     tinted(new THREE.TorusGeometry(0.63, 0.018, 6, 40).rotateX(Math.PI / 2).translate(0, 1.72, -0.05), G),
+     ball([0, 2.07, -0.05], 0.05, G)]
+  ]));
+}
 // Ram on one knee, his right hand reaching down in front of him (to
 // RAM_REACH), his left on his raised knee; the bow laid by.
 export var RAM_REACH = [-0.24, 0.6, 0.5];
@@ -336,25 +370,40 @@ export function balHanuman(pose) {
 // to draw from: his head (mind), mouth (word), joined palms (deed), heart.
 export var BHAKT = { body: '#ffd0a4', cloth: '#fff2d8', gold: '#ffe0a0' };
 export var BHAKT_AT = { head: [0, 1.25, 0.02], mouth: [0, 1.12, 0.11], palms: [0, 0.86, 0.3], heart: [0, 0.88, 0.14] };
-export function bhakt() {
-  var c = BHAKT, B = c.body, C = c.cloth, DY = -0.7;
+export function bhakt(c) {
+  c = c || BHAKT;
+  var B = c.body, C = c.cloth, DY = -0.7;
   var upper = standing({ body: B, cloth: C, gold: c.gold, legs: false, skirt: false, crown: false }).concat(flat([
     ball([0, 1.86, 0.01], 0.115, B, [0.92, 1.08, 0.95]),
     ball([0, 1.95, -0.07], 0.045, B),
     tube([[0.2, 1.66, 0.02], [0.12, 1.48, 0.16], [-0.06, 1.3, 0.17], [-0.21, 1.12, 0.1]], 0.045, 0.035, C)
   ]));
   upper.forEach(function (g) { g.translate(0, DY, 0); });
-  return upper.concat(flat([
-    // The dhoti over the hips and the crossed legs.
-    [lathe(0, 0, [[0.2, 0.42], [0.24, 0.32], [0.25, 0.22], [0.2, 0.18]], C, [1.15, 0.9])],
-    limb([0.13, 0.26, 0.02], [0.4, 0.17, 0.3], 0.11, 0.08, C), limb([0.4, 0.17, 0.3], [-0.12, 0.12, 0.44], 0.075, 0.06, C),
-    limb([-0.13, 0.26, 0.02], [-0.4, 0.17, 0.3], 0.11, 0.08, C), limb([-0.4, 0.17, 0.3], [0.12, 0.1, 0.42], 0.075, 0.06, C),
-    [ball([-0.17, 0.12, 0.46], 0.05, B, [1.4, 0.5, 0.8]), ball([0.17, 0.1, 0.44], 0.05, B, [1.4, 0.5, 0.8])],
+  return upper.concat(crossLegged(B, C), flat([
     // Palms joined before the heart.
     arm([-0.27, 0.9, 0], [-0.33, 0.68, 0.14], [-0.03, 0.86, 0.29], B, 0.85),
     arm([0.27, 0.9, 0], [0.33, 0.68, 0.14], [0.03, 0.86, 0.29], B, 0.85),
     [ball([0, 0.9, 0.3], 0.045, B, [0.7, 1.6, 0.6])]
   ]));
+}
+// Seated cross-legged: the cloth over the hips and the crossed legs, the
+// feet; the hips at y = 0.3, for an upper body lowered by 0.7.
+function crossLegged(B, C) {
+  return flat([
+    [lathe(0, 0, [[0.2, 0.42], [0.24, 0.32], [0.25, 0.22], [0.2, 0.18]], C, [1.15, 0.9])],
+    limb([0.13, 0.26, 0.02], [0.4, 0.17, 0.3], 0.11, 0.08, C), limb([0.4, 0.17, 0.3], [-0.12, 0.12, 0.44], 0.075, 0.06, C),
+    limb([-0.13, 0.26, 0.02], [-0.4, 0.17, 0.3], 0.11, 0.08, C), limb([-0.4, 0.17, 0.3], [0.12, 0.1, 0.42], 0.075, 0.06, C),
+    [ball([-0.17, 0.12, 0.46], 0.05, B, [1.4, 0.5, 0.8]), ball([0.17, 0.1, 0.44], 0.05, B, [1.4, 0.5, 0.8])]
+  ]);
+}
+// A sage at his fire: the devotee's pose in saffron, white hair knotted up
+// and a long white beard.
+export function rishi() {
+  var W = '#fff6ec';
+  return bhakt({ body: '#ffd8b0', cloth: '#ffa040', gold: '#ffe0a0' }).concat([
+    ball([0, 1.34, -0.03], 0.075, W, [1, 1.2, 1]),
+    ball([0, 0.99, 0.1], 0.07, W, [1, 1.7, 0.7])
+  ]);
 }
 // Lakshman: Ram's form in gold, a quiver on his back, the bow in his hand.
 export function lakshman(c) {
@@ -392,6 +441,17 @@ export function sita() {
   return woman(c, true).concat(flat([
     arm([-0.22, 1.58, 0], [-0.3, 1.32, 0.08], [-0.02, 1.45, 0.24], B, 0.85),
     arm([0.22, 1.58, 0], [0.3, 1.32, 0.08], [0.02, 1.45, 0.24], B, 0.85)
+  ]));
+}
+// Sita as the mother who gives: her right hand raised in blessing (at
+// SITA_BLESS), her left lowered, open.
+export var SITA_BLESS = [-0.3, 1.56, 0.2];
+export function sitaBless() {
+  var c = { body: '#ffc8a8', cloth: '#ff4a78', gold: '#ffe0a0' }, B = c.body;
+  return woman(c, true).concat(flat([
+    ball([-0.22, 1.58, 0], 0.08, B), limb([-0.22, 1.58, 0], [-0.33, 1.3, 0.06], 0.065, 0.05, B),
+    limb([-0.33, 1.3, 0.06], [-0.3, 1.51, 0.19], 0.05, 0.042, B), ball(SITA_BLESS, 0.045, B, [1, 1.3, 0.6]),
+    arm([0.22, 1.58, 0], [0.31, 1.3, 0.06], [0.36, 1.08, 0.2], B, 0.85)
   ]));
 }
 // Sita seated on a low stone (its top at y = 0.45), her hands in her lap

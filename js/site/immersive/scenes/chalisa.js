@@ -36,8 +36,13 @@
  *          and his roar shaking sea and sky; spirits flung away by his name;
  *          a mala of light curing pain; chains of trouble bursting as mind,
  *          word and deed reach him (./chalisa-refuge.js).
- * 31       अष्ट सिद्धि नौ निधि: eight lamps and then nine kindle round us.
- * 32-40    the turn for home over a golden sea; bells as the shrine nears.
+ * 27-32    on the open sea on the way home: Ram as the ascetic king over all
+ *          and Hanuman's stair of his works; wishes as floating lamps and the
+ *          tree of fruit; the wheel of the four ages and light over the
+ *          world; sages guarded and asuras burst; eight lamps and nine jewels
+ *          and Sita's boon; Ram's name rising from a kalash, and Hanuman his
+ *          servant (./chalisa-glory.js).
+ * 33-40    the turn for home over a golden sea; bells as the shrine nears.
  * दोहा     the shrine in full morning, marigold petals falling.
  *
  * The engine samples keyframes with an ease between every row, which would
@@ -54,6 +59,7 @@ import * as lanka from './chalisa-lanka.js';
 import * as praise from './chalisa-praise.js';
 import * as sun from './chalisa-sun.js';
 import * as refuge from './chalisa-refuge.js';
+import * as glory from './chalisa-glory.js';
 
 var PI = window.PoemImmersive;
 var clamp = PI.util.clamp, smooth = PI.util.smooth, lerp = PI.util.lerp, rng = PI.util.rng;
@@ -126,7 +132,7 @@ function aim(P, Q, nx, ny, tall) {
 }
 (function () {
   var C = { HANU: HANU, FACE: HANU_FACE, LANKA: LANKA, height: height, aim: aim, SUN_AZ: SUN_AZ };
-  Object.assign(SHOTS, portrait.shots(C), lanka.shots(C), praise.shots(C), sun.shots(C), refuge.shots(C));
+  Object.assign(SHOTS, portrait.shots(C), lanka.shots(C), praise.shots(C), sun.shots(C), refuge.shots(C), glory.shots(C));
 })();
 var SHOT_NAMES = Object.keys(SHOTS);
 
@@ -191,7 +197,6 @@ function tracks(T) {
     fire: [[0, 0], [S(10) + 1.0, 0], [S(10) + 1.55, 1], [E(11), 0.9], [E(13), 0.3], [E(18), 0], [END, 0]],
     sun: [[0, 0], [S(19) - 0.1, 0], [S(19) + 0.45, 0.3], [E(19), 0.36], [E(23), 0.45], [E(31), 0.65], [END, 1]],
     roar: [[0, 0], [S(24) + 0.72, 0], [S(24) + 1.45, 1], [END, 1]],
-    lamps: [[0, 0], [S(32) + 0.2, 0], [E(32) - 0.3, 1], [E(33), 1], [E(34), 0], [END, 0]],
     petals: [[0, 0], [S(41), 0], [S(42), 0.35], [E(42), 1], [END, 1]],
     // ── The opening dohas ──────────────────────────────────────────────
     // Weights of the set-piece shots (the portrait's take over from the cliff).
@@ -209,7 +214,7 @@ function tracks(T) {
   // The set pieces' own tracks; a name used twice would silently drive one
   // piece with the other's timing.
   [portrait.tracks(S, E, END), lanka.tracks(S, E, END), praise.tracks(S, E, END), sun.tracks(S, E, END),
-   refuge.tracks(S, E, END)].forEach(function (part) {
+   refuge.tracks(S, E, END), glory.tracks(S, E, END)].forEach(function (part) {
     Object.keys(part).forEach(function (k) {
       if (k in o) console.warn('chalisa: track "' + k + '" is defined twice');
       o[k] = part[k];
@@ -893,6 +898,8 @@ function renderer3d(canvas, scene, env) {
   // ── Chaupais 21-26: the devotee and his refuge (chalisa-refuge.js) ─────
   var refugePart = refuge.build({ world: world, r: r, small: small, density: HD, flameTex: flameTex, SUN_AZ: SUN_AZ, SHOTS: SHOTS,
                                   SWELL: SWELL, sky: sky });
+  // ── Chaupais 27-32: his glory and his gifts (chalisa-glory.js) ─────────
+  var gloryPart = glory.build({ world: world, r: r, small: small, flameTex: flameTex, SHOTS: SHOTS, SWELL: SWELL });
 
   // ── Things that travel with the camera ─────────────────────────────────
   var motes = particleField({ count: small ? 300 : 600, box: [40, 26, 40], fall: [-1.1, -0.35], size: 0.24, color: '#ffc860',
@@ -915,18 +922,6 @@ function renderer3d(canvas, scene, env) {
                                colors: ['#ff8c10', '#ffb52e', '#f06a14', '#ffd04a', '#e84a10'], sway: 0.9 });
   world.add(petals.points);
 
-  // Eight lamps, then nine, in two rings before us.
-  var lampGroup = new THREE.Group(), lampList = [];
-  for (i = 0; i < 17; i++) {
-    var inner = i < 8, k2 = inner ? i : i - 8, nn = inner ? 8 : 9;
-    var ls = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, color: inner ? '#ffd27a' : '#ff9a3a', transparent: true, depthWrite: false,
-                                                         blending: THREE.AdditiveBlending, opacity: 0 }));
-    ls.userData = { a: k2 / nn * 6.28 + (inner ? 0 : 0.35), rad: inner ? 7 : 12, at: (i + 0.5) / 17, dir: inner ? 1 : -1 };
-    lampGroup.add(ls);
-    lampList.push(ls);
-  }
-  world.add(lampGroup);
-
   // ── Colour ramps: night, first light, saffron dawn, sunrise, morning ────
   var RAMP = {
     top: ['#04061a', '#121c46', '#2a3e7a', '#3a68a8', '#5a90cc'],
@@ -947,9 +942,11 @@ function renderer3d(canvas, scene, env) {
     var u = f.u, time = f.time, dt = f.dt;
     var cam = tr.cam(u), gaze = clamp(tr.gaze(u), 0, 1), calm = Math.max(tr.calm(u), 0.02), wind = clamp(tr.wind(u), 0, 1);
     var dawn = clamp(tr.dawn(u), 0, 1), fire = clamp(tr.fire(u), 0, 1), sunUp = clamp(tr.sun(u), 0, 1);
-    // The sky darkens for the swallowed sun, and for the storm and spirits.
-    var ecl = Math.max(clamp(tr.eclipse(u), 0, 1), clamp(tr.gloom(u), 0, 1) * 0.8), roarT = clamp(tr.roar(u), 0, 1);
-    var lamps = clamp(tr.lamps(u), 0, 1), petalAmt = clamp(tr.petals(u), 0, 1), moteAmt = clamp(tr.motes(u), 0, 1);
+    // The sky darkens for the swallowed sun, for the storm and spirits, and
+    // for the wheel of the ages.
+    var dusk = clamp(tr.dusk(u), 0, 1);
+    var ecl = Math.max(clamp(tr.eclipse(u), 0, 1), clamp(tr.gloom(u), 0, 1) * 0.8, dusk * 0.85), roarT = clamp(tr.roar(u), 0, 1);
+    var petalAmt = clamp(tr.petals(u), 0, 1), moteAmt = clamp(tr.motes(u), 0, 1);
     sunPart.pre(u, tr, camera);     // moves the shots that follow the child and the leap
     refugePart.pre(u, tr);          // and the one that sails with the boat
 
@@ -1016,7 +1013,7 @@ function renderer3d(canvas, scene, env) {
     sunMat.uniforms.uE.value = ecl;
     sunMat.uniforms.uCut.value = -sunDist * 0.012;
     sunMat.uniforms.uCol.value.set('#ff8a4a').lerp(tmp.set('#fff0c0'), smooth(0.25, 0.8, sunUp));
-    stars.material.opacity = 0.85 * (1 - smooth(0.15, 0.6, dawn)) + 0.4 * ecl * (1 - smooth(0.6, 0.9, dawn));
+    stars.material.opacity = 0.85 * (1 - smooth(0.15, 0.6, dawn)) + 0.4 * ecl * (1 - smooth(0.6, 0.9, dawn)) + 0.6 * dusk;
     world.fog.color.copy(hor).multiplyScalar(lerp(0.9, 0.95, tone));
     world.fog.density = lerp(0.0005, 0.00034, tone);
     gl.setClearColor(hor);
@@ -1059,23 +1056,6 @@ function renderer3d(canvas, scene, env) {
     emberU.uFire.value = fire;
     emberU.uScale.value = H / (2 * Math.tan(camera.fov * Math.PI / 360));
 
-    // ── Eight lamps and nine ─────────────────────────────────────────────
-    lampGroup.visible = lamps > 0.001;
-    if (lampGroup.visible) {
-      // Beside the verse (panel 32 sits on the left), centred on a phone.
-      fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
-      lampGroup.position.copy(camera.position).addScaledVector(fwd, 34)
-        .addScaledVector(tan.set(1, 0, 0).applyQuaternion(camera.quaternion), camera.aspect < 1 ? 0 : 13)
-        .addScaledVector(tan.set(0, 1, 0).applyQuaternion(camera.quaternion), camera.aspect < 1 ? 9 : 2);
-      lampGroup.quaternion.copy(camera.quaternion);
-      lampList.forEach(function (l, k) {
-        var d = l.userData, a = d.a + time * 0.12 * d.dir, on = smooth(d.at - 0.06, d.at, lamps);
-        l.position.set(Math.cos(a) * d.rad, Math.sin(a) * d.rad * 0.55, 0);
-        l.scale.setScalar(2.2 * on * (0.9 + 0.1 * Math.sin(time * 9 + k)));
-        l.material.opacity = on * flick;
-      });
-    }
-
     // ── The opening dohas ────────────────────────────────────────────────
     var polish = clamp(tr.polish(u), 0, 1), vision = clamp(tr.vision(u), 0, 1);
     updateDust(clamp(tr.dust(u), 0, 1), polish, time);
@@ -1105,6 +1085,7 @@ function renderer3d(canvas, scene, env) {
     praiseFrame(u, time, dt, tr, camera, H);
     sunPart.frame(u, time, dt, tr, camera, H);
     refugePart.frame(u, time, dt, tr, camera, H);
+    gloryPart.frame(u, time, dt, tr, camera, H);
     var gf = clamp(tr.gifts(u), 0, 1);
     tmpV.set(0, 0, -1).applyQuaternion(camera.quaternion);
     tmpV2.set(1, 0, 0).applyQuaternion(camera.quaternion);
@@ -1236,6 +1217,21 @@ var CHALISA = {
       { stanza: 26, at: 0.5, play: bells(880, 0.05, 3, 0.6) },
       { stanza: 27, at: 0.8, play: thud },
       { stanza: 27, at: 0.98, play: ringBell(bells(523, 0.1, 2, 0.5)) },
+      { stanza: 28, at: 0.15, play: hum },
+      { stanza: 28, at: 0.67, play: bell(784, 0.05) }, { stanza: 28, at: 0.78, play: bell(880, 0.05) },
+      { stanza: 28, at: 0.9, play: bell(988, 0.05) }, { stanza: 28, at: 1.02, play: bell(1046, 0.05) },
+      { stanza: 28, at: 1.3, play: ringBell(bell(523, 0.12)) },
+      { stanza: 29, at: 0.35, play: bells(1318, 0.03, 4, 0.35) },
+      { stanza: 29, at: 0.7, play: veena },
+      { stanza: 30, at: 0.1, play: hum },
+      { stanza: 30, at: 0.7, play: conch },
+      { stanza: 31, at: 0.82, play: thud }, { stanza: 31, at: 0.9, play: thud },
+      { stanza: 31, at: 0.98, play: thud }, { stanza: 31, at: 1.06, play: thud },
+      { stanza: 31, at: 1.15, play: ringBell(bells(659, 0.08, 2, 0.5)) },
+      { stanza: 32, at: 0.08, play: bells(1046, 0.03, 8, 0.2) },
+      { stanza: 32, at: 0.98, play: ringBell(bell(587, 0.1)) },
+      { stanza: 33, at: 0.2, play: veena },
+      { stanza: 33, at: 0.95, play: ringBell(bells(523, 0.12, 3, 1)) },
       { stanza: 38, at: 0.3, play: ringBell(bells(523, 0.16, 3, 1.2)) },
       { stanza: 41, at: 0.5, play: ringBell(bell(392, 0.18)) },
       { stanza: 42, at: 0.4, play: conch }

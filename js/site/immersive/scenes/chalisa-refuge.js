@@ -35,7 +35,7 @@
  * the last shot moves with the boat as it sails.
  */
 import { THREE, softSprite, rainField, waveHeight } from '../kit.js';
-import { additive, stage, canvasTex, starTex, ringTex, raysTex } from './chalisa-kit.js';
+import { additive, stage, canvasTex, starTex, ringTex, raysTex, wordTex } from './chalisa-kit.js';
 import { bhakt, BHAKT_AT, hanuman, hanumanLeap, ram, lotus, sharedUniforms } from '../figures.js';
 
 var PI = window.PoemImmersive;
@@ -131,27 +131,6 @@ export function tracks(S, E, END) {
 }
 
 // ── Textures ────────────────────────────────────────────────────────────
-// A word in gold on a wide canvas, redrawn once the Devanagari font loads.
-function wordTex(word, W, Hh, px) {
-  var c = document.createElement('canvas');
-  c.width = W; c.height = Hh;
-  var t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  function draw() {
-    var x = c.getContext('2d');
-    x.clearRect(0, 0, W, Hh);
-    x.font = '600 ' + px + 'px "Noto Serif Devanagari", "Kohinoor Devanagari", "Mangal", serif';
-    x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.shadowColor = 'rgba(255,170,60,1)'; x.shadowBlur = px * 0.22;
-    x.fillStyle = '#ffe6a8';
-    x.fillText(word, W / 2, Hh * 0.56);
-    x.fillText(word, W / 2, Hh * 0.56);
-    t.needsUpdate = true;
-  }
-  draw();
-  if (document.fonts && document.fonts.load) document.fonts.load('600 ' + px + 'px "Noto Serif Devanagari"', word).then(draw, function () {});
-  return t;
-}
 // A thorn of pain: a dark spiky burr with a sickly rim.
 function thornTex() {
   return canvasTex(128, function (x) {

@@ -1,6 +1,7 @@
 /*
  * Shared pieces for the set pieces of "Hanuman Chalisa" (chalisa-portrait.js,
- * chalisa-lanka.js, chalisa-praise.js, chalisa-sun.js): canvas textures, and
+ * chalisa-lanka.js, chalisa-praise.js, chalisa-sun.js, chalisa-refuge.js,
+ * chalisa-glory.js): canvas textures, and
  * a stage that adds figures of light and comets to the world and keeps them
  * in step with the camera.
  */
@@ -74,6 +75,27 @@ export function glyphTex(ch) {
   return t;
 }
 
+// A word in gold on a wide canvas, redrawn once the Devanagari font loads.
+export function wordTex(word, W, Hh, px) {
+  var c = document.createElement('canvas');
+  c.width = W; c.height = Hh;
+  var t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  function draw() {
+    var x = c.getContext('2d');
+    x.clearRect(0, 0, W, Hh);
+    x.font = '600 ' + px + 'px "Noto Serif Devanagari", "Kohinoor Devanagari", "Mangal", serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.shadowColor = 'rgba(255,170,60,1)'; x.shadowBlur = px * 0.22;
+    x.fillStyle = '#ffe6a8';
+    x.fillText(word, W / 2, Hh * 0.56);
+    x.fillText(word, W / 2, Hh * 0.56);
+    t.needsUpdate = true;
+  }
+  draw();
+  if (document.fonts && document.fonts.load) document.fonts.load('600 ' + px + 'px "Noto Serif Devanagari"', word).then(draw, function () {});
+  return t;
+}
 export function additive(o) {
   return Object.assign({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }, o);
 }
