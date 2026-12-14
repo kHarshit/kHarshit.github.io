@@ -1,7 +1,7 @@
 /*
  * Shared pieces for the set pieces of "Hanuman Chalisa" (chalisa-portrait.js,
  * chalisa-lanka.js, chalisa-praise.js, chalisa-sun.js, chalisa-refuge.js,
- * chalisa-glory.js): canvas textures, and
+ * chalisa-glory.js, chalisa-home.js): canvas textures, and
  * a stage that adds figures of light and comets to the world and keeps them
  * in step with the camera.
  */

@@ -104,10 +104,10 @@ export var HANUMAN = { body: '#ffb84a', cloth: '#ff6a1a', gold: '#ffe27a' };
 // His tail, from the base of his back round to its tip over his head.
 export var HANUMAN_TAIL = [[0, 1.0, -0.14], [0.06, 0.72, -0.42], [0.3, 0.82, -0.62], [0.5, 1.4, -0.52], [0.52, 2.0, -0.32],
                            [0.38, 2.42, -0.14], [0.17, 2.42, -0.06], [0.14, 2.24, 0.0], [0.24, 2.18, 0.02]];
-export function hanumanBody(c, legs) {
+export function hanumanBody(c, legs, skirt) {
   c = c || HANUMAN;
   var B = c.body;
-  return standing({ body: B, cloth: c.cloth, gold: c.gold, wide: 1.2, legs: legs }).concat(flat([
+  return standing({ body: B, cloth: c.cloth, gold: c.gold, wide: 1.2, legs: legs, skirt: skirt }).concat(flat([
     ball([0, 1.86, 0.01], 0.13, B),
     ball([0, 1.81, 0.11], 0.075, B, [1.25, 0.8, 1]),                      // muzzle
     ball([0.135, 1.88, -0.01], 0.045, B, [0.6, 1, 1]), ball([-0.135, 1.88, -0.01], 0.045, B, [0.6, 1, 1]),
@@ -178,6 +178,17 @@ export function hanumanArm(kind, c) {
 }
 export var JOIN_HANDS = [[-0.8, 1.4, 0.22], [0.8, 1.4, 0.22]];
 export var HANU_BLESS = [-0.4, 1.66, 0.25];
+// Hanuman seated cross-legged, as a guru: his right hand raised in blessing
+// (at HANU_SEATED_BLESS), his left resting on his knee. The hips at y = 0.3.
+var SEAT_DY = -0.7;
+export var HANU_SEATED_BLESS = [HANU_BLESS[0], HANU_BLESS[1] + SEAT_DY, HANU_BLESS[2]];
+export function hanumanSeated(c) {
+  c = c || HANUMAN;
+  var B = c.body;
+  var upper = hanumanBody(c, false, false).concat(hanumanArm('bless', c), arm([0.31, 1.62, 0], [0.43, 1.3, 0.06], [0.38, 1.03, 0.3], B));
+  upper.forEach(function (g) { g.translate(0, SEAT_DY, 0); });
+  return upper.concat(crossLegged(B, c.cloth));
+}
 export var BANNER_WAVE = 'float bx = max(p.x - 0.56, 0.0); p.z += sin(bx * 7.0 - uTime * 5.0) * 0.09 * bx; p.y -= bx * bx * 0.05;';
 export function hanuman() { return hanumanBody().concat(hanumanArm('mace'), hanumanArm('hip')); }
 // Earrings (kundal) and curling hair under the crown.
@@ -403,6 +414,14 @@ export function rishi() {
   return bhakt({ body: '#ffd8b0', cloth: '#ffa040', gold: '#ffe0a0' }).concat([
     ball([0, 1.34, -0.03], 0.075, W, [1, 1.2, 1]),
     ball([0, 0.99, 0.1], 0.07, W, [1, 1.7, 0.7])
+  ]);
+}
+// Tulsidas: the devotee's pose in white, a short white beard and a saffron
+// tilak on his brow.
+export function tulsidas() {
+  return bhakt({ body: '#ffd8b4', cloth: '#fffaf2', gold: '#ffe8c0' }).concat([
+    ball([0, 1.05, 0.085], 0.06, '#fff6ec', [1.05, 1.15, 0.8]),
+    ball([0, 1.23, 0.112], 0.012, '#ff6a1a', [1, 3, 0.6])
   ]);
 }
 // Lakshman: Ram's form in gold, a quiver on his back, the bow in his hand.
