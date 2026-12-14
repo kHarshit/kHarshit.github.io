@@ -331,6 +331,31 @@ export function balHanuman(pose) {
   }
   return parts;
 }
+// A devotee seated cross-legged (as in a boat), palms joined before his
+// heart; a white dhoti, a shawl over one shoulder, a tuft of hair. Points
+// to draw from: his head (mind), mouth (word), joined palms (deed), heart.
+export var BHAKT = { body: '#ffd0a4', cloth: '#fff2d8', gold: '#ffe0a0' };
+export var BHAKT_AT = { head: [0, 1.25, 0.02], mouth: [0, 1.12, 0.11], palms: [0, 0.86, 0.3], heart: [0, 0.88, 0.14] };
+export function bhakt() {
+  var c = BHAKT, B = c.body, C = c.cloth, DY = -0.7;
+  var upper = standing({ body: B, cloth: C, gold: c.gold, legs: false, skirt: false, crown: false }).concat(flat([
+    ball([0, 1.86, 0.01], 0.115, B, [0.92, 1.08, 0.95]),
+    ball([0, 1.95, -0.07], 0.045, B),
+    tube([[0.2, 1.66, 0.02], [0.12, 1.48, 0.16], [-0.06, 1.3, 0.17], [-0.21, 1.12, 0.1]], 0.045, 0.035, C)
+  ]));
+  upper.forEach(function (g) { g.translate(0, DY, 0); });
+  return upper.concat(flat([
+    // The dhoti over the hips and the crossed legs.
+    [lathe(0, 0, [[0.2, 0.42], [0.24, 0.32], [0.25, 0.22], [0.2, 0.18]], C, [1.15, 0.9])],
+    limb([0.13, 0.26, 0.02], [0.4, 0.17, 0.3], 0.11, 0.08, C), limb([0.4, 0.17, 0.3], [-0.12, 0.12, 0.44], 0.075, 0.06, C),
+    limb([-0.13, 0.26, 0.02], [-0.4, 0.17, 0.3], 0.11, 0.08, C), limb([-0.4, 0.17, 0.3], [0.12, 0.1, 0.42], 0.075, 0.06, C),
+    [ball([-0.17, 0.12, 0.46], 0.05, B, [1.4, 0.5, 0.8]), ball([0.17, 0.1, 0.44], 0.05, B, [1.4, 0.5, 0.8])],
+    // Palms joined before the heart.
+    arm([-0.27, 0.9, 0], [-0.33, 0.68, 0.14], [-0.03, 0.86, 0.29], B, 0.85),
+    arm([0.27, 0.9, 0], [0.33, 0.68, 0.14], [0.03, 0.86, 0.29], B, 0.85),
+    [ball([0, 0.9, 0.3], 0.045, B, [0.7, 1.6, 0.6])]
+  ]));
+}
 // Lakshman: Ram's form in gold, a quiver on his back, the bow in his hand.
 export function lakshman(c) {
   return ram(c || { body: '#ffcf7a', cloth: '#ff8a3a', gold: '#fff0b0' })

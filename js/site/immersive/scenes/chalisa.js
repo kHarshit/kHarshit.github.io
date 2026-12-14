@@ -30,9 +30,12 @@
  *          Ram's ring at his mouth, he leaps the ocean and we chase him; a
  *          wall of crags softens before him and a path of light opens to
  *          Lanka (./chalisa-sun.js).
- * 23       तीनों लोक हाँक तें काँपै: the roar, a ring of light racing over
- *          the water, the sea heaving, the camera shaking.
- * 24       भूत पिसाच निकट नहिं आवै: dark wisps gather and are flung away.
+ * 21-26    one devotee in a small boat with a lamp: Ram's gate rises from
+ *          the sea with Hanuman guarding it, and opens at his leave; a storm,
+ *          and Hanuman's dome of refuge over the boat; his splendour drawn in
+ *          and his roar shaking sea and sky; spirits flung away by his name;
+ *          a mala of light curing pain; chains of trouble bursting as mind,
+ *          word and deed reach him (./chalisa-refuge.js).
  * 31       अष्ट सिद्धि नौ निधि: eight lamps and then nine kindle round us.
  * 32-40    the turn for home over a golden sea; bells as the shrine nears.
  * दोहा     the shrine in full morning, marigold petals falling.
@@ -50,6 +53,7 @@ import * as portrait from './chalisa-portrait.js';
 import * as lanka from './chalisa-lanka.js';
 import * as praise from './chalisa-praise.js';
 import * as sun from './chalisa-sun.js';
+import * as refuge from './chalisa-refuge.js';
 
 var PI = window.PoemImmersive;
 var clamp = PI.util.clamp, smooth = PI.util.smooth, lerp = PI.util.lerp, rng = PI.util.rng;
@@ -122,7 +126,7 @@ function aim(P, Q, nx, ny, tall) {
 }
 (function () {
   var C = { HANU: HANU, FACE: HANU_FACE, LANKA: LANKA, height: height, aim: aim, SUN_AZ: SUN_AZ };
-  Object.assign(SHOTS, portrait.shots(C), lanka.shots(C), praise.shots(C), sun.shots(C));
+  Object.assign(SHOTS, portrait.shots(C), lanka.shots(C), praise.shots(C), sun.shots(C), refuge.shots(C));
 })();
 var SHOT_NAMES = Object.keys(SHOTS);
 
@@ -176,16 +180,17 @@ function tracks(T) {
     yaw: [[0, 0], [E(2), 0], [S(4), 0.05], [E(12), 0.05], [S(20), 0], [END, 0]],
     pitch: [[0, 0], [E(2), 0], [S(4), -0.08], [E(12), 0], [S(20) + 0.6, 0], [S(21), 0.03], [E(21), 0.03],
             [E(22), -0.06], [E(41), -0.04], [END, 0.02]],
-    calm: [[0, 1], [S(0) + 0.3, 1], [E(0) - 0.3, 0.04], [S(2), 0.08], [E(17), 0.25], [E(20), 0.55], [S(24) + 0.2, 0.6],
-           [S(24) + 0.7, 2.2], [E(24), 1.1], [E(26), 0.7], [END, 0.35]],
+    // The sea: still for the first doha; a storm in 22 that stills under
+    // Hanuman's refuge; heaving at his roar in 23.
+    calm: [[0, 1], [S(0) + 0.3, 1], [E(0) - 0.3, 0.04], [S(2), 0.08], [E(17), 0.25], [E(20), 0.55], [S(23), 0.6],
+           [S(23) + 0.35, 2.0], [S(23) + 0.55, 2.0], [S(23) + 0.85, 0.45], [S(24) + 0.75, 0.5], [S(24) + 1.0, 2.4],
+           [E(24), 1.1], [E(26), 0.7], [END, 0.35]],
     wind: [[0, 0.12], [E(0), 0.12], [S(1) + 0.5, 0.85], [E(9), 0.55], [E(20), 0.8], [E(26), 0.5], [END, 0.45]],
     motes: [[0, 0], [S(0) + 0.6, 0.15], [E(1), 0.4], [S(3), 1], [E(9), 0.9], [E(10), 0.15], [E(37), 0.2], [S(41), 0.8], [END, 0.6]],
     dawn: [[0, 0], [E(1), 0], [E(9), 0.2], [E(17), 0.38], [S(19) + 0.3, 0.46], [E(19), 0.5], [E(23), 0.6], [E(31), 0.8], [E(41), 0.97], [END, 1]],
     fire: [[0, 0], [S(10) + 1.0, 0], [S(10) + 1.55, 1], [E(11), 0.9], [E(13), 0.3], [E(18), 0], [END, 0]],
     sun: [[0, 0], [S(19) - 0.1, 0], [S(19) + 0.45, 0.3], [E(19), 0.36], [E(23), 0.45], [E(31), 0.65], [END, 1]],
-    roar: [[0, 0], [S(24) + 0.3, 0], [S(24) + 1.3, 1], [END, 1]],
-    mist: [[0, 0], [S(25), 0], [S(25) + 0.55, 1], [S(25) + 0.9, 1], [E(25), 0], [END, 0]],
-    flee: [[0, 0], [S(25) + 0.8, 0], [E(25), 1], [END, 1]],
+    roar: [[0, 0], [S(24) + 0.72, 0], [S(24) + 1.45, 1], [END, 1]],
     lamps: [[0, 0], [S(32) + 0.2, 0], [E(32) - 0.3, 1], [E(33), 1], [E(34), 0], [END, 0]],
     petals: [[0, 0], [S(41), 0], [S(42), 0.35], [E(42), 1], [END, 1]],
     // ── The opening dohas ──────────────────────────────────────────────
@@ -203,7 +208,8 @@ function tracks(T) {
   };
   // The set pieces' own tracks; a name used twice would silently drive one
   // piece with the other's timing.
-  [portrait.tracks(S, E, END), lanka.tracks(S, E, END), praise.tracks(S, E, END), sun.tracks(S, E, END)].forEach(function (part) {
+  [portrait.tracks(S, E, END), lanka.tracks(S, E, END), praise.tracks(S, E, END), sun.tracks(S, E, END),
+   refuge.tracks(S, E, END)].forEach(function (part) {
     Object.keys(part).forEach(function (k) {
       if (k in o) console.warn('chalisa: track "' + k + '" is defined twice');
       o[k] = part[k];
@@ -883,10 +889,10 @@ function renderer3d(canvas, scene, env) {
   var farSea = oceanMesh(farMat, 30000, 8);
   world.add(farSea);
   var wu = waterMat.userData.uniforms;
-  // The roar's ring racing out over the water.
-  var ring = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 128).rotateX(-Math.PI / 2),
-                            new THREE.MeshBasicMaterial({ color: '#ffd090', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
-  world.add(ring);
+
+  // ── Chaupais 21-26: the devotee and his refuge (chalisa-refuge.js) ─────
+  var refugePart = refuge.build({ world: world, r: r, small: small, density: HD, flameTex: flameTex, SUN_AZ: SUN_AZ, SHOTS: SHOTS,
+                                  SWELL: SWELL, sky: sky });
 
   // ── Things that travel with the camera ─────────────────────────────────
   var motes = particleField({ count: small ? 300 : 600, box: [40, 26, 40], fall: [-1.1, -0.35], size: 0.24, color: '#ffc860',
@@ -908,16 +914,6 @@ function renderer3d(canvas, scene, env) {
   var petals = particleField({ count: small ? 400 : 900, box: [36, 24, 36], fall: [0.9, 1.8], size: 0.24, map: petalTex, alphaTest: 0.4,
                                colors: ['#ff8c10', '#ffb52e', '#f06a14', '#ffd04a', '#e84a10'], sway: 0.9 });
   world.add(petals.points);
-
-  // Dark wisps that gather and are flung away.
-  var smokeTex = softSprite('rgba(255,255,255,0.9)', 'rgba(255,255,255,0)'), wisps = new THREE.Group(), wispList = [];
-  for (i = 0; i < 26; i++) {
-    var ws = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, color: '#140a18', transparent: true, depthWrite: false, opacity: 0 }));
-    ws.userData = { a: (i / 26) * 6.28 + r() * 0.2, y: -6 + r() * 14, s: 10 + r() * 12, spin: 0.15 + r() * 0.2 };
-    wisps.add(ws);
-    wispList.push(ws);
-  }
-  world.add(wisps);
 
   // Eight lamps, then nine, in two rings before us.
   var lampGroup = new THREE.Group(), lampList = [];
@@ -951,9 +947,11 @@ function renderer3d(canvas, scene, env) {
     var u = f.u, time = f.time, dt = f.dt;
     var cam = tr.cam(u), gaze = clamp(tr.gaze(u), 0, 1), calm = Math.max(tr.calm(u), 0.02), wind = clamp(tr.wind(u), 0, 1);
     var dawn = clamp(tr.dawn(u), 0, 1), fire = clamp(tr.fire(u), 0, 1), sunUp = clamp(tr.sun(u), 0, 1);
-    var ecl = clamp(tr.eclipse(u), 0, 1), roarT = clamp(tr.roar(u), 0, 1), mist = clamp(tr.mist(u), 0, 1), flee = clamp(tr.flee(u), 0, 1);
+    // The sky darkens for the swallowed sun, and for the storm and spirits.
+    var ecl = Math.max(clamp(tr.eclipse(u), 0, 1), clamp(tr.gloom(u), 0, 1) * 0.8), roarT = clamp(tr.roar(u), 0, 1);
     var lamps = clamp(tr.lamps(u), 0, 1), petalAmt = clamp(tr.petals(u), 0, 1), moteAmt = clamp(tr.motes(u), 0, 1);
     sunPart.pre(u, tr, camera);     // moves the shots that follow the child and the leap
+    refugePart.pre(u, tr);          // and the one that sails with the boat
 
     // ── Camera: along the path, turned towards Lanka by `gaze` ───────────
     var t = clamp(cam, 0, 1);
@@ -1061,27 +1059,6 @@ function renderer3d(canvas, scene, env) {
     emberU.uFire.value = fire;
     emberU.uScale.value = H / (2 * Math.tan(camera.fov * Math.PI / 360));
 
-    // ── The roar: a ring out across the water ────────────────────────────
-    if (roarT > 0.001 && roarT < 0.999) {
-      fwd.set(0, 0, -1).applyQuaternion(camera.quaternion).setY(0).normalize();
-      ring.position.set(camera.position.x + fwd.x * 30, 0.6, camera.position.z + fwd.z * 30);
-      ring.scale.setScalar(8 + roarT * 900);
-      ring.material.opacity = Math.sin(Math.PI * roarT) * 0.9;
-      ring.visible = true;
-    } else ring.visible = false;
-
-    // ── Wisps ────────────────────────────────────────────────────────────
-    wisps.visible = mist > 0.001;
-    if (wisps.visible) {
-      wisps.position.copy(camera.position);
-      wispList.forEach(function (w) {
-        var d = w.userData, a = d.a + time * d.spin, rad = lerp(16, 26, 1 - mist) + flee * 160;
-        w.position.set(Math.cos(a) * rad, d.y + flee * 30, Math.sin(a) * rad);
-        w.scale.setScalar(d.s * (1 + flee * 2));
-        w.material.opacity = mist * 0.7;
-      });
-    }
-
     // ── Eight lamps and nine ─────────────────────────────────────────────
     lampGroup.visible = lamps > 0.001;
     if (lampGroup.visible) {
@@ -1127,6 +1104,7 @@ function renderer3d(canvas, scene, env) {
     lankaFrame(u, time, dt, tr, camera, H);
     praiseFrame(u, time, dt, tr, camera, H);
     sunPart.frame(u, time, dt, tr, camera, H);
+    refugePart.frame(u, time, dt, tr, camera, H);
     var gf = clamp(tr.gifts(u), 0, 1);
     tmpV.set(0, 0, -1).applyQuaternion(camera.quaternion);
     tmpV2.set(1, 0, 0).applyQuaternion(camera.quaternion);
@@ -1248,7 +1226,16 @@ var CHALISA = {
       { stanza: 20, at: 0.52, play: whoosh },
       { stanza: 21, at: 0.55, play: hum },
       { stanza: 21, at: 0.95, play: ringBell(bells(523, 0.1, 2, 0.5)) },
-      { stanza: 24, at: 0.35, play: roar },
+      { stanza: 22, at: 0.78, play: ringBell(bell(523, 0.1)) },
+      { stanza: 22, at: 1.0, play: hum },
+      { stanza: 23, at: 0.15, play: thunder },
+      { stanza: 23, at: 0.6, play: bell(784, 0.06) },
+      { stanza: 24, at: 0.08, play: blaze },
+      { stanza: 24, at: 0.75, play: roar },
+      { stanza: 25, at: 0.62, play: conch },
+      { stanza: 26, at: 0.5, play: bells(880, 0.05, 3, 0.6) },
+      { stanza: 27, at: 0.8, play: thud },
+      { stanza: 27, at: 0.98, play: ringBell(bells(523, 0.1, 2, 0.5)) },
       { stanza: 38, at: 0.3, play: ringBell(bells(523, 0.16, 3, 1.2)) },
       { stanza: 41, at: 0.5, play: ringBell(bell(392, 0.18)) },
       { stanza: 42, at: 0.4, play: conch }
