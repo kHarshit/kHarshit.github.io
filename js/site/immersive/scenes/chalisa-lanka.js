@@ -80,9 +80,9 @@ export function tracks(S, E, END) {
   function bump(a0, a1, b0, b1) { return [[0, 0], [a0, 0], [a1, 1], [b0, 1], [b1, 0], [END, 0]]; }
   var a = S(10), b = S(11), o = {};
   // From the portrait's last shot out to Lanka, round it, and home; the
-  // last hands back to the flight path.
+  // last hands over to chalisa-praise.js's first.
   var seq = [['grove10', a - 0.05, a + 0.5], ['blaze10', a + 0.85, a + 1.25], ['fight11', b - 0.15, b + 0.3],
-             ['offer11', b + 0.7, b + 1.05], ['', S(12) - 0.05, S(12) + 0.7]];
+             ['offer11', b + 0.7, b + 1.05], ['', S(12) - 0.1, S(12) + 0.3]];
   for (var i = 0; i < seq.length - 1; i++) o['shot_' + seq[i][0]] = bump(seq[i][1], seq[i][2], seq[i + 1][1], seq[i + 1][2]);
   o.sita = bump(a + 0.05, a + 0.4, b + 0.6, b + 0.9);
   o.arrive = up(a + 0.26, a + 0.44);             // a streak of light down into the tree
@@ -91,7 +91,7 @@ export function tracks(S, E, END) {
   o.grow = up(a + 0.88, a + 1.3);                // the terrible form
   o.tailFire = bump(a + 0.98, a + 1.15, b + 0.72, b + 0.95);
   o.big = bump(a + 0.3, a + 0.4, b + 0.72, b + 0.95);
-  o.turn = up(b - 0.12, b + 0.2);                // to face the asuras
+  o.faceFoes = up(b - 0.12, b + 0.2);            // to face the asuras
   var t = strikes(S), sw = [[0, 0]];
   t.forEach(function (tk, k) {
     o['run' + k] = up(tk - 0.32, tk);
@@ -391,7 +391,7 @@ export function build(B) {
     var sc = Math.exp(lerp(Math.log(TINY_SC), Math.log(GIANT_SC), smooth(0, 1, gw)));
     big.position.copy(P.TINY).lerp(P.giant, smooth(0.05, 0.6, gw));
     big.scale.setScalar(sc);
-    var turn = clamp(tr.turn(u), 0, 1);
+    var turn = clamp(tr.faceFoes(u), 0, 1);
     big.rotation.y = lerp(lerp(yawTiny, yawBlaze, smooth(0, 0.5, gw)), yawFight, smooth(0, 1, turn));
     // So small, his light would pool into a blot: dimmer until he grows.
     var bAlpha = ba * lerp(0.75, 1, smooth(0, 0.4, gw));

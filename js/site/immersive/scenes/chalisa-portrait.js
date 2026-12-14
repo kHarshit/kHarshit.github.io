@@ -26,7 +26,7 @@
  * everything else here and drives it from its own tracks.
  */
 import { THREE, softSprite, merge } from '../kit.js';
-import { canvasTex, ringTex, starTex, raysTex, additive, facing, stage } from './chalisa-kit.js';
+import { canvasTex, ringTex, starTex, raysTex, glyphTex, additive, facing, stage } from './chalisa-kit.js';
 import { ram, anjani, kesari, sita, lakshman, shivaEmblem, hanumanBody, hanumanArm, hanumanAdorn,
          BANNER_WAVE, JANEU, RAM_HAND, samplePoints } from '../figures.js';
 
@@ -113,24 +113,6 @@ export function tracks(S, E, END) {
 }
 
 // ── Textures drawn on a canvas ──────────────────────────────────────────
-// A letter of the alphabet in gold, glowing.
-function glyphTex(ch) {
-  var t = canvasTex(128, function () {});
-  function draw() {
-    var x = t.image.getContext('2d');
-    x.clearRect(0, 0, 128, 128);
-    x.font = '600 ' + (ch.length > 1 ? 58 : 76) + 'px "Noto Serif Devanagari", "Kohinoor Devanagari", "Mangal", serif';
-    x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.shadowColor = 'rgba(255,170,60,1)'; x.shadowBlur = 16;
-    x.fillStyle = '#ffe6a8';
-    x.fillText(ch, 64, 70);
-    x.fillText(ch, 64, 70);
-    t.needsUpdate = true;
-  }
-  draw();
-  if (document.fonts && document.fonts.load) document.fonts.load('600 76px "Noto Serif Devanagari"', ch).then(draw, function () {});
-  return t;
-}
 // The story in pictures, drawn in gold line: bow, padukas, deer, ring,
 // bridge, crown.
 function iconTex(kind) {

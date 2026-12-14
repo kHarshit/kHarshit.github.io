@@ -22,7 +22,10 @@
  *          her, tiny; he grows huge, his tail ablaze, and sets the city on
  *          fire; the asuras burst into embers under his mace; at home on the
  *          cliff he kneels before Ram with Sita's jewel (./chalisa-lanka.js).
- * 11       लाय सजीवन: a mountain of glowing herbs sails across the sky.
+ * 11-17    Ram's court on the cliff top and the sky over the sea: the herb
+ *          mountain and Lakshman revived; the embrace; Bharat; Shesha
+ *          singing; the gods; the guardians and the pillar of light; Sugriva's
+ *          throne; Vibhishan crowned and Lanka's crown (./chalisa-praise.js).
  * 18       लील्यो ताहि मधुर फल जानू: a red sun lifts out of the sea and is
  *          swallowed, a dark disc closing over it; the sky dims.
  * 19       जलधि लाँघि गये: the sun is let go, and we leap from the cliff
@@ -45,6 +48,7 @@ import { THREE, isSmall, makeRenderer, fitCamera, tinted, merge, softSprite, sta
 import { lightFigure, hanuman, hanumanBody, hanumanArm, ram, sharedUniforms, surfaceArea } from '../figures.js';
 import * as portrait from './chalisa-portrait.js';
 import * as lanka from './chalisa-lanka.js';
+import * as praise from './chalisa-praise.js';
 
 var PI = window.PoemImmersive;
 var clamp = PI.util.clamp, smooth = PI.util.smooth, lerp = PI.util.lerp, rng = PI.util.rng;
@@ -115,8 +119,10 @@ function aim(P, Q, nx, ny, tall) {
   }
   return L;
 }
-Object.assign(SHOTS, portrait.shots({ HANU: HANU, FACE: HANU_FACE, LANKA: LANKA, height: height, aim: aim }),
-              lanka.shots({ HANU: HANU, FACE: HANU_FACE, LANKA: LANKA, height: height, aim: aim }));
+(function () {
+  var C = { HANU: HANU, FACE: HANU_FACE, LANKA: LANKA, height: height, aim: aim };
+  Object.assign(SHOTS, portrait.shots(C), lanka.shots(C), praise.shots(C));
+})();
 var SHOT_NAMES = Object.keys(SHOTS);
 
 // The flight: from behind the shrine, off the cliff, out to Lanka, round
@@ -166,8 +172,8 @@ function tracks(T) {
     // How much the view turns towards Lanka instead of along the path.
     gaze: [[0, 0], [E(2), 0], [S(4), 0.15], [S(10), 0.3], [S(10) + 0.6, 0.75], [E(11), 0.6], [S(12) + 0.4, 0.25], [E(18), 0.1], [E(19), 0.05],
            [E(20), 0.45], [E(23), 0.6], [E(26), 0.75], [E(28), 0.6], [E(31), 0.1], [END, 0]],
-    yaw: [[0, 0], [E(2), 0], [S(4), 0.05], [S(12), 0.05], [S(12) + 0.7, 0.32], [E(12), 0.05], [S(19), -0.3], [E(19), -0.28], [E(20), 0], [END, 0]],
-    pitch: [[0, 0], [E(2), 0], [S(4), -0.08], [S(12) + 0.7, 0.16], [E(12), 0], [S(19), 0.02], [E(19), 0.04],
+    yaw: [[0, 0], [E(2), 0], [S(4), 0.05], [E(12), 0.05], [S(19), -0.3], [E(19), -0.28], [E(20), 0], [END, 0]],
+    pitch: [[0, 0], [E(2), 0], [S(4), -0.08], [E(12), 0], [S(19), 0.02], [E(19), 0.04],
             [E(20), -0.06], [E(41), -0.04], [END, 0.02]],
     calm: [[0, 1], [S(0) + 0.3, 1], [E(0) - 0.3, 0.04], [S(2), 0.08], [E(17), 0.25], [E(20), 0.55], [S(24) + 0.2, 0.6],
            [S(24) + 0.7, 2.2], [E(24), 1.1], [E(26), 0.7], [END, 0.35]],
@@ -175,7 +181,6 @@ function tracks(T) {
     motes: [[0, 0], [S(0) + 0.6, 0.15], [E(1), 0.4], [S(3), 1], [E(9), 0.9], [E(10), 0.15], [E(37), 0.2], [S(41), 0.8], [END, 0.6]],
     dawn: [[0, 0], [E(1), 0], [E(9), 0.2], [E(17), 0.38], [S(19) + 0.3, 0.46], [E(19), 0.5], [E(23), 0.6], [E(31), 0.8], [E(41), 0.97], [END, 1]],
     fire: [[0, 0], [S(10) + 1.0, 0], [S(10) + 1.55, 1], [E(11), 0.9], [E(13), 0.3], [E(18), 0], [END, 0]],
-    herb: [[0, 0], [S(12), 0], [E(12) + 0.4, 1], [END, 1]],
     sun: [[0, 0], [S(19), 0], [S(19) + 0.7, 0.36], [E(19), 0.38], [E(23), 0.45], [E(31), 0.65], [END, 1]],
     eclipse: [[0, 0], [S(19) + 0.75, 0], [E(19) - 0.15, 1], [S(20) + 0.1, 1], [S(20) + 0.5, 0], [END, 0]],
     roar: [[0, 0], [S(24) + 0.3, 0], [S(24) + 1.3, 1], [END, 1]],
@@ -196,7 +201,14 @@ function tracks(T) {
     gifts: [[0, 0], [S(1) + 0.95, 0], [S(1) + 1.45, 1], [END, 1]],      // strength, wisdom, knowledge
     clear: [[0, 0], [S(1) + 1.2, 0], [E(1) - 0.05, 1], [END, 1]]        // sorrows blown away
   };
-  Object.assign(o, portrait.tracks(S, E, END), lanka.tracks(S, E, END));
+  // The set pieces' own tracks; a name used twice would silently drive one
+  // piece with the other's timing.
+  [portrait.tracks(S, E, END), lanka.tracks(S, E, END), praise.tracks(S, E, END)].forEach(function (part) {
+    Object.keys(part).forEach(function (k) {
+      if (k in o) console.warn('chalisa: track "' + k + '" is defined twice');
+      o[k] = part[k];
+    });
+  });
   o.cam = o.cam.map(function (k) { return [k[0], knot(k[1])]; });
   var out = {};
   Object.keys(o).forEach(function (k) { out[k] = track(o[k]); });
@@ -285,6 +297,62 @@ function blaze(ac, out) {
   lp.connect(g);
   g.connect(out);
   src.start(t);
+}
+// A flight passing overhead: a band of wind swept up and down.
+function whoosh(ac, out) {
+  var t = ac.currentTime, dur = 2.4, n = Math.floor(ac.sampleRate * dur);
+  var buf = ac.createBuffer(1, n, ac.sampleRate), ch = buf.getChannelData(0);
+  for (var i = 0; i < n; i++) ch[i] = Math.random() * 2 - 1;
+  var src = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain();
+  src.buffer = buf;
+  bp.type = 'bandpass';
+  bp.Q.value = 1.4;
+  bp.frequency.setValueAtTime(260, t);
+  bp.frequency.exponentialRampToValueAtTime(1500, t + dur * 0.45);
+  bp.frequency.exponentialRampToValueAtTime(320, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.4, t + dur * 0.45);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(bp);
+  bp.connect(g);
+  g.connect(out);
+  src.start(t);
+}
+// Many voices: a low chord of slightly detuned tones swelling and fading.
+function hum(ac, out) {
+  var t = ac.currentTime, dur = 5;
+  [110, 110.6, 165, 164.4, 220, 220.9, 277.2, 330].forEach(function (f, i) {
+    var o = ac.createOscillator(), g = ac.createGain();
+    o.type = i % 2 ? 'triangle' : 'sine';
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.05, t + 1.6);
+    g.gain.setValueAtTime(0.05, t + dur - 1.8);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g);
+    g.connect(out);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  });
+}
+// A veena: a few plucked strings, each a bright attack ringing down.
+function veena(ac, out) {
+  [[293.7, 0], [440, 0.32], [392, 0.6], [587.3, 0.95]].forEach(function (nt) {
+    var t = ac.currentTime + nt[1];
+    [[1, 0.16], [2, 0.08], [3, 0.05], [4.02, 0.03]].forEach(function (h) {
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(nt[0] * h[0] * 1.01, t);
+      o.frequency.exponentialRampToValueAtTime(nt[0] * h[0], t + 0.08);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(h[1], t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 2.2 / h[0]);
+      o.connect(g);
+      g.connect(out);
+      o.start(t);
+      o.stop(t + 2.3);
+    });
+  });
 }
 // Thunder for the thunderbolt body: a crack, then a low roll.
 function thunder(ac, out) {
@@ -396,23 +464,6 @@ function lankaGeometry(r) {
   spire(g, 0, 126, 0, 20, 60, '#e0b040', '#ffe080');
   [[-18, -18], [18, -18], [-18, 18], [18, 18]].forEach(function (c) { spire(g, c[0], 126, c[1], 7, 26, '#d8a83a', '#ffe080'); });
   return merge(g).translate(LANKA.x, 0, LANKA.z);
-}
-
-// The mountain of herbs: a rough rock with a flat-ish underside.
-function mountainGeometry(r) {
-  var geo = new THREE.IcosahedronGeometry(30, 3), p = geo.attributes.position, cols = [], v = new THREE.Vector3();
-  var seeds = [r() * 9, r() * 9, r() * 9];
-  for (var i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i).normalize();
-    var n = 1 + 0.28 * Math.sin(v.x * 4 + seeds[0]) * Math.sin(v.z * 3 + seeds[1]) + 0.12 * Math.sin(v.y * 9 + seeds[2]);
-    var up = v.y > 0 ? 1 + v.y * 0.9 : 0.55;
-    p.setXYZ(i, v.x * 30 * n, v.y * 30 * n * up, v.z * 30 * n);
-    var c = new THREE.Color('#4a3e34').lerp(new THREE.Color('#3a5a2a'), smooth(0.1, 0.6, v.y));
-    cols.push(c.r, c.g, c.b);
-  }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-  geo.computeVertexNormals();
-  return geo;
 }
 
 function renderer3d(canvas, scene, env) {
@@ -800,28 +851,9 @@ function renderer3d(canvas, scene, env) {
                                  LANKA: LANKA, height: height, lanka: lankaMesh, SHOTS: SHOTS,
                                  fireSpots: fireGlow.map(function (g) { return { pos: g.position, th: g.userData.th }; }) });
 
-  // ── The mountain of herbs ──────────────────────────────────────────────
-  var mountain = new THREE.Group();
-  mountain.add(new THREE.Mesh(mountainGeometry(r), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#0a1a06' })));
-  var herbPos = [];
-  for (i = 0; i < (small ? 260 : 520); i++) {
-    var hv = new THREE.Vector3(r() * 2 - 1, 0.2 + r() * 0.8, r() * 2 - 1).normalize();
-    herbPos.push(hv.x * 34, hv.y * 34 * (1 + hv.y * 0.9) * 0.98, hv.z * 34);
-  }
-  var herbGeo = new THREE.BufferGeometry();
-  herbGeo.setAttribute('position', new THREE.Float32BufferAttribute(herbPos, 3));
-  var herbMat = new THREE.PointsMaterial({ color: '#b8ff7a', size: 3.4, map: softSprite('rgba(220,255,170,1)', 'rgba(120,255,80,0)'),
-                                          transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-  mountain.add(new THREE.Points(herbGeo, herbMat));
-  var herbHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softSprite('rgba(200,255,150,0.6)', 'rgba(120,255,80,0)'), transparent: true,
-                                                              depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 }));
-  herbHalo.scale.setScalar(190);
-  mountain.add(herbHalo);
-  var herbLight = new THREE.PointLight('#9aff6a', 0, 400, 1.2);
-  mountain.add(herbLight);
-  world.add(mountain);
-  var HERB = new THREE.CatmullRomCurve3([new THREE.Vector3(-1100, 340, -900), new THREE.Vector3(-300, 190, -520),
-                                         new THREE.Vector3(250, 170, -330), new THREE.Vector3(900, 260, -120)]);
+  // ── Chaupais 11-17: Ram's court and the sky (chalisa-praise.js) ─────────
+  var praiseFrame = praise.build({ world: world, r: r, small: small, density: HD, flameTex: flameTex, HANU: HANU,
+                                   LANKA: LANKA, height: height, SHOTS: SHOTS });
 
   // ── The sea ────────────────────────────────────────────────────────────
   var waterMat = oceanMaterial({ color: '#0b1628', specular: '#ffd09a', shininess: 110, waves: SWELL });
@@ -900,7 +932,7 @@ function renderer3d(canvas, scene, env) {
   function frame(f) {
     var u = f.u, time = f.time, dt = f.dt;
     var cam = tr.cam(u), gaze = clamp(tr.gaze(u), 0, 1), calm = Math.max(tr.calm(u), 0.02), wind = clamp(tr.wind(u), 0, 1);
-    var dawn = clamp(tr.dawn(u), 0, 1), fire = clamp(tr.fire(u), 0, 1), herb = clamp(tr.herb(u), 0, 1), sunUp = clamp(tr.sun(u), 0, 1);
+    var dawn = clamp(tr.dawn(u), 0, 1), fire = clamp(tr.fire(u), 0, 1), sunUp = clamp(tr.sun(u), 0, 1);
     var ecl = clamp(tr.eclipse(u), 0, 1), roarT = clamp(tr.roar(u), 0, 1), mist = clamp(tr.mist(u), 0, 1), flee = clamp(tr.flee(u), 0, 1);
     var lamps = clamp(tr.lamps(u), 0, 1), petalAmt = clamp(tr.petals(u), 0, 1), moteAmt = clamp(tr.motes(u), 0, 1);
 
@@ -1010,18 +1042,6 @@ function renderer3d(canvas, scene, env) {
     emberU.uFire.value = fire;
     emberU.uScale.value = H / (2 * Math.tan(camera.fov * Math.PI / 360));
 
-    // ── The mountain of herbs crosses the sky ────────────────────────────
-    var hv = herb > 0.001 && herb < 0.999;
-    mountain.visible = hv;
-    if (hv) {
-      HERB.getPoint(herb, mountain.position);
-      mountain.rotation.set(0.12, time * 0.08, Math.sin(time * 0.3) * 0.05);
-      var hglow = smooth(0, 0.1, herb) * (1 - smooth(0.9, 1, herb));
-      herbMat.opacity = hglow * (0.75 + 0.25 * Math.sin(time * 3));
-      herbHalo.material.opacity = 0.45 * hglow;
-      herbLight.intensity = 4000 * hglow;
-    }
-
     // ── The roar: a ring out across the water ────────────────────────────
     if (roarT > 0.001 && roarT < 0.999) {
       fwd.set(0, 0, -1).applyQuaternion(camera.quaternion).setY(0).normalize();
@@ -1086,6 +1106,7 @@ function renderer3d(canvas, scene, env) {
     hanuLight.intensity = 60 * smooth(0.3, 1, hf) * flick;
     portraitFrame(u, time, dt, tr, camera, H, hf, ha);
     lankaFrame(u, time, dt, tr, camera, H);
+    praiseFrame(u, time, dt, tr, camera, H);
     var gf = clamp(tr.gifts(u), 0, 1);
     tmpV.set(0, 0, -1).applyQuaternion(camera.quaternion);
     tmpV2.set(1, 0, 0).applyQuaternion(camera.quaternion);
@@ -1174,7 +1195,7 @@ var CHALISA = {
   },
   sound: {
     src: '/audio/ocean.mp3',
-    label: 'Play the shore: waves, temple bells, a conch and a roar',
+    label: 'Play the shore: waves, temple bells, veena, a conch and a roar',
     volume: function () { return 0.22; },
     cues: [
       { stanza: 0, at: 0.4, play: ringBell(bell(660, 0.12)) },
@@ -1187,6 +1208,19 @@ var CHALISA = {
       { stanza: 11, at: 0.17, play: thud }, { stanza: 11, at: 0.27, play: thud }, { stanza: 11, at: 0.37, play: thud },
       { stanza: 11, at: 0.47, play: thud }, { stanza: 11, at: 0.57, play: thud },
       { stanza: 11, at: 1.28, play: ringBell(bell(523, 0.12)) },
+      { stanza: 12, at: 0.1, play: whoosh },
+      { stanza: 12, at: 0.85, play: bell(880, 0.06) },
+      { stanza: 12, at: 1.25, play: ringBell(bell(523, 0.1)) },
+      { stanza: 13, at: 0.3, play: bell(659, 0.05) },
+      { stanza: 13, at: 0.9, play: bell(784, 0.05) },
+      { stanza: 14, at: 0.35, play: hum },
+      { stanza: 14, at: 1.0, play: ringBell(bell(523, 0.1)) },
+      { stanza: 15, at: 0.3, play: veena },
+      { stanza: 16, at: 0.1, play: bell(196, 0.12) },
+      { stanza: 17, at: 0.95, play: ringBell(bell(587, 0.1)) },
+      { stanza: 18, at: 0.05, play: whoosh },
+      { stanza: 18, at: 0.75, play: ringBell(bells(659, 0.1, 2, 0.5)) },
+      { stanza: 18, at: 1.0, play: conch },
       { stanza: 24, at: 0.35, play: roar },
       { stanza: 38, at: 0.3, play: ringBell(bells(523, 0.16, 3, 1.2)) },
       { stanza: 41, at: 0.5, play: ringBell(bell(392, 0.18)) },

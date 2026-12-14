@@ -1,7 +1,8 @@
 /*
  * Shared pieces for the set pieces of "Hanuman Chalisa" (chalisa-portrait.js,
- * chalisa-lanka.js): canvas textures, and a stage that adds figures of light
- * and comets to the world and keeps them in step with the camera.
+ * chalisa-lanka.js, chalisa-praise.js): canvas textures, and a stage that
+ * adds figures of light and comets to the world and keeps them in step with
+ * the camera.
  */
 import { THREE, softSprite } from '../kit.js';
 import { lightFigure } from '../figures.js';
@@ -52,6 +53,25 @@ export function raysTex() {
       x.fillStyle = l; x.beginPath(); x.moveTo(0, 0); x.lineTo(128, -128 * w); x.lineTo(128, 128 * w); x.fill();
     }
   });
+}
+
+// A letter of the alphabet in gold, glowing.
+export function glyphTex(ch) {
+  var t = canvasTex(128, function () {});
+  function draw() {
+    var x = t.image.getContext('2d');
+    x.clearRect(0, 0, 128, 128);
+    x.font = '600 ' + (ch.length > 1 ? 58 : 76) + 'px "Noto Serif Devanagari", "Kohinoor Devanagari", "Mangal", serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.shadowColor = 'rgba(255,170,60,1)'; x.shadowBlur = 16;
+    x.fillStyle = '#ffe6a8';
+    x.fillText(ch, 64, 70);
+    x.fillText(ch, 64, 70);
+    t.needsUpdate = true;
+  }
+  draw();
+  if (document.fonts && document.fonts.load) document.fonts.load('600 76px "Noto Serif Devanagari"', ch).then(draw, function () {});
+  return t;
 }
 
 export function additive(o) {

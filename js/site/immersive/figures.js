@@ -117,18 +117,24 @@ export function hanumanBody(c, legs) {
 // Hanuman kneeling on his right knee, both hands held out together to
 // offer something (it rests at KNEEL_HANDS).
 export var KNEEL_HANDS = [0, 1.2, 0.47];
-export function hanumanKneel(c) {
-  c = c || HANUMAN;
-  var B = c.body, DY = -0.42;
-  var upper = hanumanBody(c, false);
-  upper.forEach(function (g) { g.translate(0, DY, 0); });
-  return upper.concat(flat([
+var KNEEL_DY = -0.42;
+// Legs kneeling on the right knee, the left knee up (thighs in T).
+function kneelLegs(B, T) {
+  return flat([
     // Left leg: the knee up, the foot flat in front.
-    limb([0.13, 0.58, 0], [0.15, 0.6, 0.42], 0.12, 0.075, B), limb([0.15, 0.6, 0.42], [0.17, 0.09, 0.44], 0.075, 0.05, B),
+    limb([0.13, 0.58, 0], [0.15, 0.6, 0.42], 0.12, 0.075, T || B), limb([0.15, 0.6, 0.42], [0.17, 0.09, 0.44], 0.075, 0.05, B),
     [ball([0.18, 0.04, 0.52], 0.07, B, [0.8, 0.5, 1.5])],
     // Right leg: the knee on the ground, the shin back along it.
-    limb([-0.13, 0.58, 0], [-0.17, 0.09, 0.16], 0.12, 0.075, B), limb([-0.17, 0.09, 0.16], [-0.19, 0.08, -0.3], 0.075, 0.05, B),
-    [ball([-0.19, 0.06, -0.38], 0.06, B, [0.8, 0.5, 1.4])],
+    limb([-0.13, 0.58, 0], [-0.17, 0.09, 0.16], 0.12, 0.075, T || B), limb([-0.17, 0.09, 0.16], [-0.19, 0.08, -0.3], 0.075, 0.05, B),
+    [ball([-0.19, 0.06, -0.38], 0.06, B, [0.8, 0.5, 1.4])]
+  ]);
+}
+export function hanumanKneel(c) {
+  c = c || HANUMAN;
+  var B = c.body;
+  var upper = hanumanBody(c, false);
+  upper.forEach(function (g) { g.translate(0, KNEEL_DY, 0); });
+  return upper.concat(kneelLegs(B), flat([
     arm([0.31, 1.2, 0], [0.34, 0.98, 0.22], [0.07, 1.13, 0.43], B),
     arm([-0.31, 1.2, 0], [-0.34, 0.98, 0.22], [-0.07, 1.13, 0.43], B)
   ]));
@@ -157,9 +163,15 @@ export function hanumanArm(kind, c) {
     return arm([-0.31, 1.62, 0], [-0.38, 1.34, 0.14], [-0.03, 1.5, 0.27], B)
       .concat(arm([0.31, 1.62, 0], [0.38, 1.34, 0.14], [0.03, 1.5, 0.27], B));
   }
+  if (kind === 'join') {
+    // Both arms held out to either side, palms open, joining two who stand
+    // there (both arms; the hands at JOIN_HANDS).
+    return arm([-0.31, 1.62, 0], [-0.55, 1.45, 0.12], JOIN_HANDS[0], B).concat(arm([0.31, 1.62, 0], [0.55, 1.45, 0.12], JOIN_HANDS[1], B));
+  }
   // Left arm (+x) akimbo, hand on the hip.
   return arm([0.31, 1.62, 0], [0.52, 1.32, -0.06], [0.25, 1.09, 0.05], B);
 }
+export var JOIN_HANDS = [[-0.8, 1.4, 0.22], [0.8, 1.4, 0.22]];
 export var BANNER_WAVE = 'float bx = max(p.x - 0.56, 0.0); p.z += sin(bx * 7.0 - uTime * 5.0) * 0.09 * bx; p.y -= bx * bx * 0.05;';
 export function hanuman() { return hanumanBody().concat(hanumanArm('mace'), hanumanArm('hip')); }
 // Earrings (kundal) and curling hair under the crown.
@@ -189,12 +201,15 @@ export var JANEU = [[0.27, 1.7, -0.02], [0.24, 1.63, 0.15], [0.13, 1.48, 0.215],
 
 // Ram: slender, a tall crown, the bow upright in his left hand, the right
 // hand raised in blessing, his cloth falling to the ankles.
+var RAM = { body: '#6ea4ff', cloth: '#ffd36a', gold: '#ffe8a0' };
+function ramHead(c) {
+  return [ball([0, 1.87, 0.01], 0.12, c.body, [0.92, 1.08, 0.95]),
+          lathe(0, 0, [[0.12, 1.93], [0.14, 2.05], [0.1, 2.25], [0.05, 2.38], [0, 2.44]], c.gold)];
+}
 export function ram(c) {
-  c = c || { body: '#6ea4ff', cloth: '#ffd36a', gold: '#ffe8a0' };
+  c = c || RAM;
   var B = c.body, G = c.gold;
-  return standing({ body: B, cloth: c.cloth, gold: G, long: true }).concat(flat([
-    ball([0, 1.87, 0.01], 0.12, B, [0.92, 1.08, 0.95]),
-    lathe(0, 0, [[0.12, 1.93], [0.14, 2.05], [0.1, 2.25], [0.05, 2.38], [0, 2.44]], G),
+  return standing({ body: B, cloth: c.cloth, gold: G, long: true }).concat(ramHead(c), flat([
     // Right arm (-x): elbow down, hand up, palm out.
     ball([-0.27, 1.6, 0], 0.09, B), limb([-0.27, 1.6, 0], [-0.36, 1.3, 0.08], 0.07, 0.055, B),
     limb([-0.36, 1.3, 0.08], [-0.32, 1.5, 0.2], 0.055, 0.045, B), ball([-0.32, 1.55, 0.21], 0.05, B, [1, 1.3, 0.6]),
@@ -206,9 +221,57 @@ export function ram(c) {
   ]));
 }
 export var RAM_HAND = [-0.32, 1.55, 0.21];
+// Ram on one knee, his right hand reaching down in front of him (to
+// RAM_REACH), his left on his raised knee; the bow laid by.
+export var RAM_REACH = [-0.24, 0.6, 0.5];
+export function ramKneel() {
+  var c = RAM, B = c.body;
+  var upper = standing({ body: B, cloth: c.cloth, gold: c.gold, legs: false, skirt: false, crown: false }).concat(ramHead(c));
+  upper.push(lathe(0, 0, [[0.18, 1.1], [0.21, 0.97], [0.24, 0.84], [0.22, 0.82]], c.cloth, [1.15, 0.85]));
+  upper.forEach(function (g) { g.translate(0, KNEEL_DY, 0); });
+  return upper.concat(kneelLegs(B, c.cloth), flat([
+    arm([-0.27, 1.18, 0], [-0.33, 0.9, 0.24], RAM_REACH, B, 0.8),
+    arm([0.27, 1.18, 0], [0.37, 0.92, 0.16], [0.2, 0.7, 0.4], B, 0.8)
+  ]));
+}
+// Ram holding Hanuman to his heart: Ram faces +z, Hanuman (a little
+// smaller) faces him, his head at Ram's shoulder; their hearts meet near
+// EMBRACE_HEART.
+export var EMBRACE_HEART = [0.06, 1.48, 0.22];
+export function embrace() {
+  var c = RAM, B = c.body;
+  var ramParts = standing({ body: B, cloth: c.cloth, gold: c.gold, long: true }).concat(ramHead(c), flat([
+    arm([-0.27, 1.6, 0], [-0.38, 1.46, 0.3], [-0.06, 1.56, 0.64], B, 0.8),
+    arm([0.27, 1.6, 0], [0.38, 1.38, 0.3], [0.18, 1.36, 0.66], B, 0.8)
+  ]));
+  var H = HANUMAN.body;
+  var hanuParts = hanumanBody().concat(flat([
+    arm([-0.31, 1.62, 0], [-0.42, 1.34, 0.26], [-0.16, 1.22, 0.58], H),
+    arm([0.31, 1.62, 0], [0.42, 1.34, 0.26], [0.16, 1.22, 0.58], H)
+  ]));
+  hanuParts.forEach(function (g) { g.scale(0.93, 0.93, 0.93).rotateY(Math.PI).translate(0.1, 0, 0.42); });
+  return ramParts.concat(hanuParts);
+}
+// Hanuman in flight, leaning far forward, his right arm straight up with
+// the mountain of herbs on its palm (at FLY_PALM), his left fist forward.
+export var FLY_PALM = [0, 0, 0];
+export function hanumanFly() {
+  var B = HANUMAN.body, P = 1.0;
+  var m = new THREE.Matrix4().makeTranslation(0, 1, 0).multiply(new THREE.Matrix4().makeRotationX(P)).multiply(new THREE.Matrix4().makeTranslation(0, -1, 0));
+  var body = hanumanBody();
+  body.forEach(function (g) { g.applyMatrix4(m); });
+  var rs = new THREE.Vector3(-0.31, 1.62, 0).applyMatrix4(m), ls = new THREE.Vector3(0.31, 1.62, 0).applyMatrix4(m);
+  var hand = rs.clone().add(new THREE.Vector3(-0.02, 0.8, 0.04));
+  FLY_PALM[0] = hand.x; FLY_PALM[1] = hand.y + 0.08; FLY_PALM[2] = hand.z;
+  return body.concat(flat([
+    arm(rs, rs.clone().add(new THREE.Vector3(-0.07, 0.42, 0)), hand, B),
+    [ball(hand.clone().add(new THREE.Vector3(0, 0.05, 0)), 0.07, B, [1.3, 0.5, 1.3])],
+    arm(ls, ls.clone().add(new THREE.Vector3(0.08, -0.05, 0.36)), ls.clone().add(new THREE.Vector3(0.04, 0.04, 0.74)), B)
+  ]));
+}
 // Lakshman: Ram's form in gold, a quiver on his back, the bow in his hand.
-export function lakshman() {
-  return ram({ body: '#ffcf7a', cloth: '#ff8a3a', gold: '#fff0b0' })
+export function lakshman(c) {
+  return ram(c || { body: '#ffcf7a', cloth: '#ff8a3a', gold: '#fff0b0' })
     .concat([tinted(new THREE.CylinderGeometry(0.06, 0.05, 0.55, 8).rotateZ(0.5).translate(0.12, 1.5, -0.2), '#ffb060')]);
 }
 
@@ -287,6 +350,202 @@ export function asura() {
     limb([-0.56, 2.16, 0.1], [-0.36, 2.78, -0.12], 0.05, 0.12, B),
     arm([0.42, 1.62, 0], [0.58, 1.42, 0.26], [0.52, 1.48, 0.52], B, 1.4)
   ]);
+}
+
+// Bharat, Ram's brother, as he waited for him: an ascetic, his hair knotted
+// up, no crown, carrying Ram's padukas on his head with both hands.
+export var BHARAT_HEART = [0, 1.45, 0.16];
+export function bharat() {
+  var B = '#7a9cf0', C = '#e0a050', G = '#ffe2a0';
+  return standing({ body: B, cloth: C, gold: G, long: true, crown: false }).concat(flat([
+    ball([0, 1.87, 0.01], 0.12, B, [0.92, 1.08, 0.95]),
+    ball([0, 2.01, -0.03], 0.085, '#c09060', [1, 0.9, 1]),                   // the knot of his hair
+    arm([-0.27, 1.6, 0], [-0.42, 1.88, 0.08], [-0.12, 2.12, 0.06], B, 0.8),
+    arm([0.27, 1.6, 0], [0.42, 1.88, 0.08], [0.12, 2.12, 0.06], B, 0.8),
+    // The padukas: two soles on his head, toes forward, each with its knob.
+    [ball([-0.06, 2.14, 0.02], 0.09, G, [0.55, 0.16, 1.5]), ball([0.06, 2.14, 0.02], 0.09, G, [0.55, 0.16, 1.5]),
+     ball([-0.06, 2.2, 0.08], 0.022, G), ball([0.06, 2.2, 0.08], 0.022, G)]
+  ]));
+}
+// Sugriva, king of the vanaras: Hanuman's build in paler gold and green,
+// his right hand held out to clasp another's (at SUGRIVA_HAND).
+export var SUGRIVA_HAND = [-0.3, 1.38, 0.56];
+export var SUGRIVA = { body: '#f0d070', cloth: '#5aa040', gold: '#fff0a0' };
+export function sugriva() {
+  var c = SUGRIVA, B = c.body;
+  return hanumanBody(c).concat(hanumanArm('hip', c), flat([
+    ball([0, 1.74, 0.1], 0.06, B, [1.2, 1.1, 0.8]),
+    arm([-0.31, 1.62, 0], [-0.42, 1.4, 0.26], SUGRIVA_HAND, B)
+  ]));
+}
+// Vibhishan: Ravan's brother who came over to Ram, dark violet, his hands
+// joined; bareheaded until Ram crowns him (see crown()).
+export var VIB_HEART = [0, 1.45, 0.18];
+export function vibhishan() {
+  var B = '#9a86ff', C = '#ffcf5a', G = '#ffe6a0';
+  return standing({ body: B, cloth: C, gold: G, long: true, wide: 1.1, crown: false }).concat(flat([
+    ball([0, 1.87, 0.01], 0.125, B, [0.95, 1.05, 0.95]),
+    tube([[0.05, 1.8, 0.1], [0.06, 1.76, 0.13], [0.06, 1.72, 0.12]], 0.012, 0.004, '#ffffff'),
+    tube([[-0.05, 1.8, 0.1], [-0.06, 1.76, 0.13], [-0.06, 1.72, 0.12]], 0.012, 0.004, '#ffffff'),
+    arm([-0.29, 1.6, 0], [-0.36, 1.32, 0.14], [-0.03, 1.48, 0.27], B, 0.9),
+    arm([0.29, 1.6, 0], [0.36, 1.32, 0.14], [0.03, 1.48, 0.27], B, 0.9)
+  ]));
+}
+// A crown (mukut) on its own, its rim at y = 0, to set on someone's head.
+export function crown(G) {
+  G = G || '#ffe27a';
+  var out = [lathe(0, 0, [[0.13, 0], [0.15, 0.1], [0.12, 0.28], [0.06, 0.42], [0.02, 0.5], [0, 0.5]], G), ball([0, 0.52, 0], 0.03, G)];
+  for (var k = 0; k < 8; k++) {
+    var a = k / 8 * Math.PI * 2;
+    out.push(ball([Math.sin(a) * 0.15, 0.06, Math.cos(a) * 0.15], 0.02, k % 2 ? '#ff6a8a' : '#8affd0'));
+  }
+  return out;
+}
+// A throne: a seat on four legs, arms, a tall rounded back, a cushion, and
+// a parasol (chhatra) over it.
+export function throne() {
+  var G = '#ffd870', R = '#ff6a6a';
+  function bx(w, h, d, x, y, z, col) { return tinted(new THREE.BoxGeometry(w, h, d).translate(x, y, z), col); }
+  return flat([
+    [bx(0.9, 0.1, 0.7, 0, 0.55, 0, G), bx(0.82, 0.08, 0.62, 0, 0.64, 0.02, R)],
+    [[-0.4, -0.3], [0.4, -0.3], [-0.4, 0.3], [0.4, 0.3]].map(function (p) { return bx(0.07, 0.5, 0.07, p[0], 0.25, p[1], G); }),
+    [bx(0.07, 0.3, 0.6, -0.45, 0.78, 0, G), bx(0.07, 0.3, 0.6, 0.45, 0.78, 0, G)],
+    [bx(0.9, 0.95, 0.07, 0, 1.08, -0.33, G),
+     tinted(new THREE.TorusGeometry(0.45, 0.04, 8, 24, Math.PI).translate(0, 1.55, -0.33), G),
+     ball([0, 2.02, -0.33], 0.06, G)],
+    limb([0, 0.6, -0.45], [0, 3.0, -0.45], 0.025, 0.02, G),
+    [lathe(0, -0.45, [[0, 3.25], [0.55, 2.95], [0.6, 2.9], [0, 2.92]], R)]
+  ]);
+}
+// Ten guardians of the directions would crowd the sky; these are the eight,
+// each with his emblem on a staff in his right hand (kind: yama, kubera,
+// indra, agni, varuna, vayu, nirrti, ishana).
+export var DIKPALA = {
+  yama: { body: '#6a78c8', cloth: '#c83a3a' }, kubera: { body: '#ffd070', cloth: '#4aa070' },
+  indra: { body: '#ffe8c0', cloth: '#ffa040' }, agni: { body: '#ff8a50', cloth: '#ffd040' },
+  varuna: { body: '#70c0ff', cloth: '#e8f4ff' }, vayu: { body: '#d0f4ff', cloth: '#90c8ff' },
+  nirrti: { body: '#9a80d0', cloth: '#5a3a6a' }, ishana: { body: '#f4f6ff', cloth: '#ffa0b0' }
+};
+export function dikpala(kind) {
+  var c = DIKPALA[kind], B = c.body, G = '#ffe6a0', top = [-0.48, 2.3, 0.13];
+  var out = standing({ body: B, cloth: c.cloth, gold: G, wide: kind === 'kubera' ? 1.35 : 1.1, long: true }).concat(flat([
+    ball([0, 1.87, 0.01], 0.125, B),
+    arm([-0.31, 1.62, 0], [-0.47, 1.34, 0.06], [-0.5, 1.22, 0.15], B),
+    limb([-0.52, 0.0, 0.16], top, 0.022, 0.02, G)
+  ]));
+  if (kind === 'kubera') {
+    // Round-bellied, a pot of jewels in his left hand.
+    out = out.concat([ball([0, 1.25, 0.12], 0.24, B, [1, 0.9, 0.8])], arm([0.36, 1.6, 0], [0.5, 1.32, 0.12], [0.36, 1.3, 0.34], B),
+                     [ball([0.36, 1.38, 0.36], 0.11, G, [1, 0.85, 1]), ball([0.33, 1.49, 0.36], 0.035, '#ff5a7a'),
+                      ball([0.4, 1.5, 0.34], 0.035, '#6affc0'), ball([0.36, 1.52, 0.4], 0.03, '#ffffff')]);
+  } else out = out.concat(arm([0.31, 1.62, 0], [0.52, 1.32, -0.06], [0.25, 1.09, 0.05], B));
+  if (kind === 'yama') {
+    // A buffalo's horns on his crown; a noose hangs from the staff's head.
+    out = out.concat(tube([[0.1, 2.08, 0], [0.26, 2.12, 0], [0.34, 2.26, 0.02], [0.3, 2.38, 0.06]], 0.035, 0.008, G),
+                     tube([[-0.1, 2.08, 0], [-0.26, 2.12, 0], [-0.34, 2.26, 0.02], [-0.3, 2.38, 0.06]], 0.035, 0.008, G),
+                     [ball([-0.48, 2.36, 0.13], 0.08, G, [1, 1.5, 1]),
+                      tinted(new THREE.TorusGeometry(0.13, 0.014, 6, 24).translate(-0.48, 2.12, 0.18), G)]);
+  } else if (kind === 'kubera') out.push(ball([-0.48, 2.36, 0.13], 0.09, G));
+  else if (kind === 'indra') {
+    out = out.concat([ball([-0.48, 2.42, 0.13], 0.05, G)], limb([-0.48, 2.3, 0.13], [-0.48, 2.55, 0.13], 0.035, 0.01, G),
+                     tube([[-0.48, 2.36, 0.13], [-0.6, 2.44, 0.13], [-0.56, 2.56, 0.13]], 0.02, 0.005, G),
+                     tube([[-0.48, 2.36, 0.13], [-0.36, 2.44, 0.13], [-0.4, 2.56, 0.13]], 0.02, 0.005, G));
+  } else if (kind === 'agni') out.push(tinted(new THREE.ConeGeometry(0.09, 0.32, 10).translate(-0.48, 2.46, 0.13), '#ffb040'));
+  else if (kind === 'varuna') out.push(tinted(new THREE.TorusGeometry(0.14, 0.018, 6, 24).translate(-0.48, 2.45, 0.13), G));
+  else if (kind === 'vayu') out.push(tinted(triangle([-0.48, 2.3, 0.13], [-0.48, 2.0, 0.13], [-0.05, 2.2, 0.13]), c.cloth));
+  else if (kind === 'nirrti') out = out.concat(limb([-0.48, 2.3, 0.13], [-0.48, 2.8, 0.13], 0.03, 0.006, '#e0e8ff'));
+  else {
+    out = out.concat(limb([-0.48, 2.3, 0.13], [-0.48, 2.62, 0.13], 0.016, 0.004, G),
+                     tube([[-0.48, 2.34, 0.13], [-0.62, 2.38, 0.13], [-0.64, 2.56, 0.13]], 0.016, 0.004, G),
+                     tube([[-0.48, 2.34, 0.13], [-0.34, 2.38, 0.13], [-0.32, 2.56, 0.13]], 0.016, 0.004, G));
+  }
+  return out;
+}
+// Brahma: four faces under one crown, a white beard, four arms (blessing,
+// a book, a rosary, a water pot), standing on a lotus.
+export function brahma() {
+  var B = '#ffc880', C = '#ff8a4a', G = '#ffe8a0', W = '#fff4e8';
+  var out = standing({ body: B, cloth: C, gold: G, long: true, crown: false });
+  out.forEach(function (g) { g.translate(0, 0.18, 0); });
+  return out.concat(lotus(0.36, 0.2), flat([
+    ball([0, 2.05, 0.03], 0.11, B), ball([0.12, 2.04, -0.02], 0.095, B), ball([-0.12, 2.04, -0.02], 0.095, B), ball([0, 2.04, -0.12], 0.095, B),
+    ball([0, 1.93, 0.11], 0.07, W, [1.2, 1.5, 0.7]),
+    lathe(0, -0.02, [[0.21, 2.12], [0.22, 2.22], [0.16, 2.4], [0.07, 2.52], [0, 2.55]], G),
+    arm([-0.27, 1.78, 0], [-0.36, 1.48, 0.08], [-0.32, 1.7, 0.2], B, 0.85),
+    arm([0.27, 1.78, 0], [0.38, 1.5, 0.1], [0.18, 1.48, 0.3], B, 0.85),
+    [tinted(new THREE.BoxGeometry(0.22, 0.15, 0.06).translate(0.2, 1.5, 0.35), '#ffe0a0')],
+    arm([-0.25, 1.8, -0.05], [-0.52, 1.98, -0.05], [-0.56, 2.26, 0], B, 0.75),
+    [tinted(new THREE.TorusGeometry(0.1, 0.014, 6, 20).translate(-0.56, 2.3, 0.02), '#ffffff')],
+    arm([0.25, 1.8, -0.05], [0.52, 1.98, -0.05], [0.55, 2.24, 0], B, 0.75),
+    [ball([0.57, 2.3, 0.04], 0.075, G)], limb([0.6, 2.32, 0.08], [0.7, 2.4, 0.14], 0.012, 0.008, G)
+  ]));
+}
+// A lotus of radius rad, its petals curling up round a seed head, top at y = h.
+export function lotus(rad, h) {
+  var out = [lathe(0, 0, [[0, h], [rad * 0.45, h], [rad * 0.4, h * 0.5], [0, 0]], '#ffe080')];
+  [[12, 1, 0.5, '#ff8ab8'], [10, 0.7, 0.85, '#ffc0dc']].forEach(function (row, k) {
+    for (var i = 0; i < row[0]; i++) {
+      out.push(tinted(new THREE.SphereGeometry(1, 10, 6).scale(rad * 0.26, rad * 0.08, rad * 0.55 * row[1]).translate(0, 0, rad * 0.55 * row[1])
+        .rotateX(-row[2]).rotateY((i + k * 0.5) / row[0] * Math.PI * 2).translate(0, h * 0.7, 0), row[3]));
+    }
+  });
+  return out;
+}
+// Saraswati in white, the veena across her: its bowl at her right hip, its
+// neck rising past her left shoulder.
+export function saraswati() {
+  var c = { body: '#fff0ea', cloth: '#ffffff', gold: '#ffe0a0' }, B = c.body, V = '#ffd8a0';
+  return woman(c, true).concat(flat([
+    [ball([-0.28, 1.05, 0.24], 0.16, V, [1, 1, 0.8]), ball([0.3, 1.66, 0.2], 0.07, V)],
+    limb([-0.28, 1.05, 0.26], [0.42, 1.8, 0.18], 0.03, 0.022, V),
+    arm([-0.22, 1.58, 0], [-0.32, 1.3, 0.12], [-0.08, 1.2, 0.32], B, 0.85),
+    arm([0.22, 1.58, 0], [0.34, 1.36, 0.14], [0.24, 1.55, 0.26], B, 0.85)
+  ]));
+}
+// Narada, the wandering sage: his hair in a knot, a small beard, a veena
+// over his left shoulder, his right hand raised as he sings.
+export function narada() {
+  var B = '#ffd8a8', C = '#ffb04a', G = '#ffe8a0', V = '#ffe0b0';
+  return standing({ body: B, cloth: C, gold: G, long: true, crown: false }).concat(flat([
+    ball([0, 1.87, 0.01], 0.12, B), ball([0, 2.02, -0.02], 0.07, '#5a4030'), ball([0, 1.76, 0.09], 0.055, '#f0e8e0', [1.1, 1.4, 0.7]),
+    [ball([0.3, 0.92, 0.12], 0.15, V, [1, 1, 0.85]), ball([0.17, 2.3, -0.06], 0.07, V)],
+    limb([0.3, 0.95, 0.12], [0.16, 2.4, -0.07], 0.025, 0.02, V),
+    arm([0.27, 1.6, 0], [0.4, 1.34, 0.1], [0.26, 1.36, 0.16], B, 0.85),
+    arm([-0.27, 1.6, 0], [-0.42, 1.4, 0.14], [-0.38, 1.66, 0.24], B, 0.85)
+  ]));
+}
+// One of the four Kumaras (Sanaka and his brothers): sages who stay
+// children, a topknot, hands joined. Small: scale it down where used.
+export function kumara() {
+  var B = '#ffe2c4', C = '#fff0c0', G = '#fff0c0';
+  return standing({ body: B, cloth: C, gold: G, crown: false }).concat(flat([
+    ball([0, 1.9, 0.01], 0.15, B), ball([0, 2.08, -0.02], 0.06, '#5a4030'),
+    arm([-0.27, 1.6, 0], [-0.34, 1.32, 0.14], [-0.03, 1.48, 0.27], B, 0.85),
+    arm([0.27, 1.6, 0], [0.34, 1.32, 0.14], [0.03, 1.48, 0.27], B, 0.85)
+  ]));
+}
+// Shesha, the serpent of a thousand heads: coils on the water, the body
+// rising, and a hood of heads fanned in rows over it. The heads' mouths are
+// returned on the parts as .mouths ([x, y, z] each), about 6.5 units tall.
+export function shesha() {
+  var S = '#dce8ff', H = '#f4f8ff', out = [], mouths = [];
+  [[1.5, 0.16, 0], [1.1, 0.14, 0.9], [0.8, 0.12, 1.6]].forEach(function (c) {
+    out.push(tinted(new THREE.TorusGeometry(c[0], c[1], 10, 48).rotateX(Math.PI / 2).translate(0.4, c[1] + c[2] * 0.15, -0.6), S));
+  });
+  out.push(tube([[1.2, 0.3, -0.6], [0.8, 1.4, -0.3], [-0.2, 2.6, 0], [0, 3.8, 0.1], [0, 4.4, 0.1]], 0.26, 0.2, S));
+  // The hood: a fan of heads in three rows.
+  [[7, 0.9, 4.9, 1.2], [11, 1.4, 5.3, 1.3], [15, 1.9, 5.7, 1.4]].forEach(function (row, k) {
+    for (var i = 0; i < row[0]; i++) {
+      var a = (i / (row[0] - 1) - 0.5) * row[3] * 2, hx = Math.sin(a) * row[1], hy = row[2] + Math.cos(a) * row[1] * 0.35 - row[1] * 0.35, hz = 0.35 - k * 0.15;
+      out.push(tube([[0, 4.4, 0.1], [hx * 0.5, (4.4 + hy) / 2 + 0.2, 0.15], [hx, hy - 0.1, hz]], 0.12, 0.07, S));
+      out.push(ball([hx, hy, hz + 0.06], 0.12, H, [1, 0.7, 1.4]));
+      mouths.push([hx, hy - 0.02, hz + 0.22]);
+    }
+  });
+  // The flare of the hood behind the heads.
+  out.push(tinted(new THREE.CircleGeometry(2.1, 32, Math.PI * 0.12, Math.PI * 0.76).scale(1, 0.75, 1).translate(0, 4.4, -0.1), '#a8c0f0'));
+  out.mouths = mouths;
+  return out;
 }
 
 // Kesari, Hanuman's father: a heavier, older vanara chief, a staff at his side.
